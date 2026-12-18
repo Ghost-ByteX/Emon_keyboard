@@ -13,11 +13,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Decode Keystore
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $GITHUB_WORKSPACE/emon.keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > emon.keystore
       - run: chmod +x gradlew
       - name: Build Release APK
         env:
-          KEYSTORE_PATH: ${{ 【entity-github¦canonical_name=GitHub】.workspace }}/emon.keystore
+          KEYSTORE_PATH: ../emon.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -27,6 +27,6 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: EMON KEYBOARD v1.0.${{ github.run_number }}
+          tag_name: latest
+          name: EMON KEYBOARD Latest
           files: EMON-KEYBOARD.apk
