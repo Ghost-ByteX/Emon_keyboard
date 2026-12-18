@@ -100,4 +100,62 @@ public class KeyboardFeaturesTest {
         assertEquals("❤️", recent.get(1));
         assertEquals(2, recent.size());
     }
+
+    @Test
+    public void modeDigitsAndOppositeConversionWorkCorrectly() {
+        assertEquals("1", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.EN)[0]);
+        assertEquals("0", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.EN)[9]);
+        assertEquals("১", KeyboardLayouts.getOppositeDigitsRowForMode(KeyboardLayouts.Mode.EN)[0]);
+
+        assertEquals("১", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.BANGLA)[0]);
+        assertEquals("০", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.BANGLA)[9]);
+        assertEquals("1", KeyboardLayouts.getOppositeDigitsRowForMode(KeyboardLayouts.Mode.BANGLA)[0]);
+
+        assertEquals("১", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.AVRO)[0]);
+        assertEquals("০", KeyboardLayouts.getDigitsRowForMode(KeyboardLayouts.Mode.AVRO)[9]);
+        assertEquals("1", KeyboardLayouts.getOppositeDigitsRowForMode(KeyboardLayouts.Mode.AVRO)[0]);
+
+        assertEquals("১", KeyboardLayouts.getOppositeDigit("1"));
+        assertEquals("1", KeyboardLayouts.getOppositeDigit("১"));
+        assertEquals("০", KeyboardLayouts.getOppositeDigit("0"));
+        assertEquals("0", KeyboardLayouts.getOppositeDigit("০"));
+        assertTrue(KeyboardLayouts.isDigitKey("5"));
+        assertTrue(KeyboardLayouts.isDigitKey("৫"));
+        assertFalse(KeyboardLayouts.isDigitKey("।"));
+    }
+
+    @Test
+    public void numpadPanelRendersExpectedDigitsPerMode() {
+        NumpadPanelView panel = new NumpadPanelView(context, new NumpadPanelView.Listener() {
+            @Override public void onDigitPressed(String digit) {}
+            @Override public void onSymbolPressed(String symbol) {}
+            @Override public void onSpacePressed() {}
+            @Override public void onEnterPressed() {}
+            @Override public void onCloseRequested() {}
+            @Override public void onOpenSymbols() {}
+            @Override public void onAttachBackspace(android.widget.TextView backspaceBtn) {}
+            @Override public void onShowPopup(android.view.View anchor, String label) {}
+            @Override public void onDismissPopup() {}
+            @Override public void onHapticFeedback(android.view.View view) {}
+        });
+
+        panel.updateModeAndScale(KeyboardLayouts.Mode.BANGLA, 100, 100);
+        assertEquals(5, panel.getChildCount());
+        android.view.ViewGroup row1Bn = (android.view.ViewGroup) panel.getChildAt(0);
+        android.view.ViewGroup firstKeyBn = (android.view.ViewGroup) row1Bn.getChildAt(0);
+        assertEquals("১", ((android.widget.TextView) firstKeyBn.getChildAt(0)).getText().toString());
+        assertEquals("1", ((android.widget.TextView) firstKeyBn.getChildAt(1)).getText().toString());
+
+        panel.updateModeAndScale(KeyboardLayouts.Mode.EN, 100, 100);
+        android.view.ViewGroup row1En = (android.view.ViewGroup) panel.getChildAt(0);
+        android.view.ViewGroup firstKeyEn = (android.view.ViewGroup) row1En.getChildAt(0);
+        assertEquals("1", ((android.widget.TextView) firstKeyEn.getChildAt(0)).getText().toString());
+        assertEquals("১", ((android.widget.TextView) firstKeyEn.getChildAt(1)).getText().toString());
+
+        panel.updateModeAndScale(KeyboardLayouts.Mode.AVRO, 100, 100);
+        android.view.ViewGroup row4Avro = (android.view.ViewGroup) panel.getChildAt(3);
+        android.view.ViewGroup stopKeyAvro = (android.view.ViewGroup) row4Avro.getChildAt(0);
+        assertEquals("।", ((android.widget.TextView) stopKeyAvro.getChildAt(0)).getText().toString());
+        assertEquals(".", ((android.widget.TextView) stopKeyAvro.getChildAt(1)).getText().toString());
+    }
 }

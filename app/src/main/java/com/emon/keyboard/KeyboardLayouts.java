@@ -19,6 +19,54 @@ public final class KeyboardLayouts {
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"
     };
 
+    public static final String[] BN_DIGITS = {
+            "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০"
+    };
+
+    public static boolean usesBanglaDigits(Mode mode) {
+        return mode == Mode.BANGLA || mode == Mode.AVRO;
+    }
+
+    public static String[] getDigitsRowForMode(Mode mode) {
+        return usesBanglaDigits(mode) ? BN_DIGITS : NUMBERS_ROW;
+    }
+
+    public static String[] getOppositeDigitsRowForMode(Mode mode) {
+        return usesBanglaDigits(mode) ? NUMBERS_ROW : BN_DIGITS;
+    }
+
+    public static String getDigitForMode(char enDigit, Mode mode) {
+        if (enDigit < '0' || enDigit > '9') {
+            return String.valueOf(enDigit);
+        }
+        if (usesBanglaDigits(mode)) {
+            return String.valueOf((char) ('\u09E6' + (enDigit - '0')));
+        }
+        return String.valueOf(enDigit);
+    }
+
+    public static String getOppositeDigit(String digit) {
+        if (digit == null || digit.length() != 1) {
+            return null;
+        }
+        char c = digit.charAt(0);
+        if (c >= '0' && c <= '9') {
+            return String.valueOf((char) ('\u09E6' + (c - '0')));
+        }
+        if (c >= '\u09E6' && c <= '\u09EF') {
+            return String.valueOf((char) ('0' + (c - '\u09E6')));
+        }
+        return null;
+    }
+
+    public static boolean isDigitKey(String label) {
+        if (label == null || label.length() != 1) {
+            return false;
+        }
+        char c = label.charAt(0);
+        return (c >= '0' && c <= '9') || (c >= '\u09E6' && c <= '\u09EF');
+    }
+
     public static final String[] EN_ROW_1_LOWER = {
             "q", "w", "e", "r", "t", "y", "u", "i", "o", "p"
     };

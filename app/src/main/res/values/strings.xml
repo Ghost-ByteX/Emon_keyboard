@@ -59,7 +59,7 @@
     <string name="btn_whats_new">What\'s New</string>
     <string name="whats_new_title">নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
-    <string name="whats_new_features">• নতুন আপডেট সিস্টেম যুক্ত হয়েছে — GitHub থেকে নতুন ভার্সন চেক ও ডাউনলোড করুন\n• \"নতুন কি আসলো?\" ডায়ালগ এবং Settings-এ What\'s New বাটন\n• আলাদা \"📌 Pinned\" ও \"Recent\" ক্লিপবোর্ড সেকশন — পিন করা লেখা কখনো মুছবে না\n• টপ টুলবারে [EN] [বাংলা] [Avro] [📋] [?123] লেআউট\n• ৪০০+ ইমোজি ও ৯টি ক্যাটাগরি ট্যাবসহ স্ক্রলযোগ্য ইমোজি প্যানেল\n• কীবোর্ডের উচ্চতা, কী-এর আকার ও নিচের প্যাডিং লাইভ পরিবর্তনের সুবিধা\n• অভ্র ফোনেটিক হসন্ত (্) বাগ ফিক্স (kkh = ক্ষ, শেষে অতিরিক্ত ্ আসবে না)\n• নিচের সারিতে \"।\" বাটন এবং কমা (,) ৫০০ms ধরে রাখলে Settings খুলবে</string>
+    <string name="whats_new_features">• মোড অনুযায়ী স্বয়ংক্রিয় সংখ্যা: EN-এ ইংরেজি (1-0), বাংলা ও Avro-তে বাংলা (১-০)\n• যেকোনো সংখ্যা লং-প্রেস করলে অন্য ভাষার সংখ্যা টাইপ হবে (কী-এর কোণায় হিন্টসহ)\n• q-p সারির কী লং-প্রেস করলে বর্তমান মোডের সংখ্যা টাইপ হবে\n• ?123 লং-প্রেস করলে পোর্ট্রেট ক্যালকুলেটর স্টাইলের বড় নামপ্যাড খুলবে\n• নতুন আপডেট সিস্টেম — GitHub থেকে নতুন ভার্সন চেক ও ডাউনলোড\n• আলাদা \"📌 Pinned\" ও \"Recent\" ক্লিপবোর্ড সেকশন — পিন করা লেখা কখনো মুছবে না\n• ৪০০+ ইমোজি ও ৯টি ক্যাটাগরি ট্যাবসহ স্ক্রলযোগ্য ইমোজি প্যানেল\n• কীবোর্ডের উচ্চতা, কী-এর আকার ও নিচের প্যাডিং লাইভ পরিবর্তনের সুবিধা</string>
 
     <string name="update_section_title">অ্যাপ ভার্সন ও আপডেট</string>
     <string name="version_label_format">Version %1$s</string>
@@ -86,7 +86,8 @@
     <string name="cd_clipboard">ক্লিপবোর্ড</string>
     <string name="cd_danda">দাঁড়ি</string>
     <string name="cd_comma_settings">কমা (সেটিংস খুলতে ধরে রাখুন)</string>
-    <string name="cd_symbols">চিহ্ন ও সংখ্যা</string>
+    <string name="cd_symbols">চিহ্ন ও সংখ্যা (নামপ্যাডের জন্য ধরে রাখুন)</string>
+    <string name="cd_numpad_abc">কীবোর্ডে ফিরে যান</string>
     <string name="cd_bengali_vowels">স্বরচিহ্ন ও বর্ণ প্যানেল</string>
     <string name="cd_suggestion">শব্দ পরামর্শ</string>
 </resources>
