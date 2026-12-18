@@ -1,0 +1,654 @@
+package com.emon.keyboard;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
+import java.util.List;
+
+/**
+ * Main setup and testing screen for EMON KEYBOARD.
+ * All UI copy is in Bengali as requested, with a direct button to open Android keyboard settings
+ * and developer credit "EMON".
+ */
+public class MainActivity extends Activity {
+
+    private TextView tvEnableStatus;
+    private TextView tvActiveStatus;
+    private View dotEnableStatus;
+    private View dotActiveStatus;
+    private EditText etTestInput;
+
+    private int colorBg;
+    private int colorCard;
+    private int colorCardBorder;
+    private int colorTeal;
+    private int colorEmerald;
+    private int colorAmber;
+    private int colorTextPrimary;
+    private int colorTextSecondary;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        insetsController.setAppearanceLightStatusBars(false);
+        insetsController.setAppearanceLightNavigationBars(false);
+
+        initColors();
+        setContentView(buildContentView());
+        refreshKeyboardStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshKeyboardStatus();
+    }
+
+    private void initColors() {
+        colorBg = ContextCompat.getColor(this, R.color.bg_midnight);
+        colorCard = ContextCompat.getColor(this, R.color.surface_card);
+        colorCardBorder = ContextCompat.getColor(this, R.color.surface_card_border);
+        colorTeal = ContextCompat.getColor(this, R.color.accent_teal);
+        colorEmerald = ContextCompat.getColor(this, R.color.accent_emerald);
+        colorAmber = ContextCompat.getColor(this, R.color.accent_amber);
+        colorTextPrimary = ContextCompat.getColor(this, R.color.text_primary);
+        colorTextSecondary = ContextCompat.getColor(this, R.color.text_secondary);
+    }
+
+    private View buildContentView() {
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(colorBg);
+        scrollView.setFillViewport(true);
+
+        FrameLayout outerCenterContainer = new FrameLayout(this);
+        scrollView.addView(outerCenterContainer, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        LinearLayout contentColumn = new LinearLayout(this);
+        contentColumn.setOrientation(LinearLayout.VERTICAL);
+        contentColumn.setPadding(dp(20), dp(20), dp(20), dp(28));
+
+        int maxWidthPx = dp(600);
+        int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+        int columnWidth = Math.min(screenWidthPx, maxWidthPx);
+        FrameLayout.LayoutParams colParams = new FrameLayout.LayoutParams(
+                columnWidth == screenWidthPx ? ViewGroup.LayoutParams.MATCH_PARENT : columnWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL
+        );
+        outerCenterContainer.addView(contentColumn, colParams);
+
+        // Apply safe-area insets for status bar and navigation bar
+        ViewCompat.setOnApplyWindowInsetsListener(scrollView, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            contentColumn.setPadding(
+                    dp(20) + bars.left,
+                    dp(24) + bars.top,
+                    dp(20) + bars.right,
+                    dp(28) + bars.bottom
+            );
+            return windowInsets;
+        });
+
+        contentColumn.addView(buildHeroHeader());
+        contentColumn.addView(buildStatusCard());
+        contentColumn.addView(buildStep1Card());
+        contentColumn.addView(buildStep2Card());
+        contentColumn.addView(buildTestTypingCard());
+        contentColumn.addView(buildSettingsCard());
+        contentColumn.addView(buildFeaturesCard());
+        contentColumn.addView(buildDeveloperFooter());
+
+        return scrollView;
+    }
+
+    private View buildHeroHeader() {
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(4), dp(4), dp(4), dp(20));
+
+        ImageView iconView = new ImageView(this);
+        iconView.setImageResource(R.mipmap.ic_launcher_round);
+        iconView.setContentDescription(getString(R.string.app_name));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(60), dp(60));
+        iconLp.setMargins(0, 0, dp(16), 0);
+        header.addView(iconView, iconLp);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(R.string.main_title);
+        tvTitle.setTextColor(colorTextPrimary);
+        tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        textCol.addView(tvTitle);
+
+        TextView tvBrand = new TextView(this);
+        tvBrand.setText(R.string.main_brand_en);
+        tvBrand.setTextColor(colorTeal);
+        tvBrand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvBrand.setTypeface(Typeface.DEFAULT_BOLD);
+        tvBrand.setLetterSpacing(0.12f);
+        textCol.addView(tvBrand);
+
+        TextView tvSubtitle = new TextView(this);
+        tvSubtitle.setText(R.string.main_subtitle);
+        tvSubtitle.setTextColor(colorTextSecondary);
+        tvSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvSubtitle.setPadding(0, dp(4), 0, 0);
+        textCol.addView(tvSubtitle);
+
+        header.addView(textCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+        return header;
+    }
+
+    private View buildStatusCard() {
+        LinearLayout card = createCard();
+
+        TextView title = new TextView(this);
+        title.setText(R.string.status_card_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER_VERTICAL);
+        row1.setPadding(0, dp(12), 0, dp(6));
+
+        dotEnableStatus = createStatusDot();
+        row1.addView(dotEnableStatus);
+
+        tvEnableStatus = new TextView(this);
+        tvEnableStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvEnableStatus.setTextColor(colorTextSecondary);
+        row1.addView(tvEnableStatus);
+        card.addView(row1);
+
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setGravity(Gravity.CENTER_VERTICAL);
+        row2.setPadding(0, dp(4), 0, 0);
+
+        dotActiveStatus = createStatusDot();
+        row2.addView(dotActiveStatus);
+
+        tvActiveStatus = new TextView(this);
+        tvActiveStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvActiveStatus.setTextColor(colorTextSecondary);
+        row2.addView(tvActiveStatus);
+        card.addView(row2);
+
+        return card;
+    }
+
+    private View buildStep1Card() {
+        LinearLayout card = createCard();
+
+        card.addView(createBadge(getString(R.string.step_1_badge)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.step_1_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(8), 0, dp(4));
+        card.addView(title);
+
+        TextView desc = new TextView(this);
+        desc.setText(R.string.step_1_desc);
+        desc.setTextColor(colorTextSecondary);
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        desc.setPadding(0, 0, 0, dp(14));
+        card.addView(desc);
+
+        Button btnOpenSettings = createPrimaryButton(getString(R.string.btn_open_settings));
+        btnOpenSettings.setTag("open_keyboard_settings_button");
+        btnOpenSettings.setOnClickListener(v -> openKeyboardSettings());
+        card.addView(btnOpenSettings);
+
+        return card;
+    }
+
+    private View buildStep2Card() {
+        LinearLayout card = createCard();
+
+        card.addView(createBadge(getString(R.string.step_2_badge)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.step_2_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(8), 0, dp(4));
+        card.addView(title);
+
+        TextView desc = new TextView(this);
+        desc.setText(R.string.step_2_desc);
+        desc.setTextColor(colorTextSecondary);
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        desc.setPadding(0, 0, 0, dp(14));
+        card.addView(desc);
+
+        Button btnSelectKeyboard = createSecondaryButton(getString(R.string.btn_select_keyboard));
+        btnSelectKeyboard.setTag("select_keyboard_button");
+        btnSelectKeyboard.setOnClickListener(v -> showKeyboardPicker());
+        card.addView(btnSelectKeyboard);
+
+        return card;
+    }
+
+    private View buildTestTypingCard() {
+        LinearLayout card = createCard();
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.test_typing_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView btnClear = new TextView(this);
+        btnClear.setText(R.string.btn_clear_text);
+        btnClear.setTextColor(colorTeal);
+        btnClear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        btnClear.setTypeface(Typeface.DEFAULT_BOLD);
+        btnClear.setMinHeight(dp(48));
+        btnClear.setMinWidth(dp(48));
+        btnClear.setGravity(Gravity.CENTER);
+        btnClear.setPadding(dp(12), dp(8), dp(12), dp(8));
+        btnClear.setOnClickListener(v -> {
+            if (etTestInput != null && etTestInput.getText() != null) {
+                etTestInput.getText().clear();
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.restartInput(etTestInput);
+                }
+            }
+        });
+        titleRow.addView(btnClear);
+        card.addView(titleRow);
+
+        etTestInput = new EditText(this);
+        etTestInput.setHint(R.string.test_typing_hint);
+        etTestInput.setHintTextColor(colorTextSecondary);
+        etTestInput.setTextColor(colorTextPrimary);
+        etTestInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        etTestInput.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        etTestInput.setMinLines(3);
+        etTestInput.setGravity(Gravity.TOP | Gravity.START);
+        etTestInput.setPadding(dp(14), dp(12), dp(14), dp(12));
+        etTestInput.setBackground(createRoundedBackground(
+                Color.parseColor("#FF0D1420"),
+                colorCardBorder,
+                dp(12)
+        ));
+        LinearLayout.LayoutParams etLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        etLp.setMargins(0, dp(8), 0, 0);
+        card.addView(etTestInput, etLp);
+
+        return card;
+    }
+
+    private View buildSettingsCard() {
+        LinearLayout card = createCard();
+
+        TextView title = new TextView(this);
+        title.setText(R.string.settings_card_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, dp(10));
+        card.addView(title);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(48));
+
+        LinearLayout labelsCol = new LinearLayout(this);
+        labelsCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvSettingTitle = new TextView(this);
+        tvSettingTitle.setText(R.string.setting_haptic_title);
+        tvSettingTitle.setTextColor(colorTextPrimary);
+        tvSettingTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvSettingTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        labelsCol.addView(tvSettingTitle);
+
+        TextView tvSettingDesc = new TextView(this);
+        tvSettingDesc.setText(R.string.setting_haptic_desc);
+        tvSettingDesc.setTextColor(colorTextSecondary);
+        tvSettingDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvSettingDesc.setPadding(0, dp(2), 0, 0);
+        labelsCol.addView(tvSettingDesc);
+
+        LinearLayout.LayoutParams labelsLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        labelsLp.setMargins(0, 0, dp(12), 0);
+        row.addView(labelsCol, labelsLp);
+
+        Switch hapticSwitch = new Switch(this);
+        hapticSwitch.setChecked(KeyboardPrefs.isHapticEnabled(this));
+        hapticSwitch.setMinWidth(dp(48));
+        hapticSwitch.setMinHeight(dp(48));
+        hapticSwitch.setThumbTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{colorTeal, Color.parseColor("#FF94A3B8")}
+        ));
+        hapticSwitch.setTrackTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{Color.parseColor("#552DD4BF"), Color.parseColor("#FF334155")}
+        ));
+        hapticSwitch.setContentDescription(getString(R.string.setting_haptic_title));
+        hapticSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                KeyboardPrefs.setHapticEnabled(this, isChecked)
+        );
+        row.addView(hapticSwitch);
+
+        row.setOnClickListener(v -> hapticSwitch.toggle());
+        card.addView(row);
+
+        return card;
+    }
+
+    private View buildFeaturesCard() {
+        LinearLayout card = createCard();
+
+        TextView title = new TextView(this);
+        title.setText(R.string.features_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, dp(10));
+        card.addView(title);
+
+        card.addView(createFeatureItem(getString(R.string.feature_1)));
+        card.addView(createFeatureItem(getString(R.string.feature_2)));
+        card.addView(createFeatureItem(getString(R.string.feature_3)));
+
+        return card;
+    }
+
+    private View createFeatureItem(String text) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(4), 0, dp(4));
+
+        TextView bullet = new TextView(this);
+        bullet.setText("• ");
+        bullet.setTextColor(colorTeal);
+        bullet.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        bullet.setTypeface(Typeface.DEFAULT_BOLD);
+        row.addView(bullet);
+
+        TextView body = new TextView(this);
+        body.setText(text);
+        body.setTextColor(colorTextSecondary);
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        row.addView(body);
+        return row;
+    }
+
+    private View buildDeveloperFooter() {
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(8), dp(16), dp(8), dp(12));
+
+        View leftLine = new View(this);
+        leftLine.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams leftLineLp = new LinearLayout.LayoutParams(dp(36), dp(1));
+        leftLineLp.setMargins(0, 0, dp(12), 0);
+        footer.addView(leftLine, leftLineLp);
+
+        TextView tvPrefix = new TextView(this);
+        tvPrefix.setText(R.string.developer_credit_prefix);
+        tvPrefix.setAllCaps(true);
+        tvPrefix.setTextColor(colorTextSecondary);
+        tvPrefix.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvPrefix.setLetterSpacing(0.06f);
+        LinearLayout.LayoutParams prefixLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        prefixLp.setMargins(0, 0, dp(6), 0);
+        footer.addView(tvPrefix, prefixLp);
+
+        TextView tvName = new TextView(this);
+        tvName.setText(R.string.developer_credit_name);
+        tvName.setTextColor(colorTeal);
+        tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvName.setTypeface(Typeface.DEFAULT_BOLD);
+        tvName.setLetterSpacing(0.22f);
+        footer.addView(tvName);
+
+        View rightLine = new View(this);
+        rightLine.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams rightLineLp = new LinearLayout.LayoutParams(dp(36), dp(1));
+        rightLineLp.setMargins(dp(12), 0, 0, 0);
+        footer.addView(rightLine, rightLineLp);
+
+        return footer;
+    }
+
+    private LinearLayout createCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.setBackground(createRoundedBackground(colorCard, colorCardBorder, dp(16)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, dp(14));
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private TextView createBadge(String text) {
+        TextView badge = new TextView(this);
+        badge.setText(text);
+        badge.setTextColor(colorTeal);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        badge.setBackground(createRoundedBackground(Color.parseColor("#1A2DD4BF"), colorTeal, dp(12)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        badge.setLayoutParams(lp);
+        return badge;
+    }
+
+    private View createStatusDot() {
+        View dot = new View(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(10), dp(10));
+        lp.setMargins(0, 0, dp(10), 0);
+        dot.setLayoutParams(lp);
+        return dot;
+    }
+
+    private Button createPrimaryButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(Color.parseColor("#FF0B111A"));
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setMinHeight(dp(50));
+        button.setMinimumHeight(dp(50));
+        button.setBackground(createButtonRippleDrawable(colorTeal, Color.TRANSPARENT, dp(12)));
+        button.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        return button;
+    }
+
+    private Button createSecondaryButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(colorTextPrimary);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setMinHeight(dp(50));
+        button.setMinimumHeight(dp(50));
+        button.setBackground(createButtonRippleDrawable(Color.parseColor("#FF1F2937"), colorTeal, dp(12)));
+        button.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        return button;
+    }
+
+    private Drawable createRoundedBackground(int fillColor, int strokeColor, int radiusPx) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadius(radiusPx);
+        drawable.setColor(fillColor);
+        drawable.setStroke(dp(1), strokeColor);
+        return drawable;
+    }
+
+    private Drawable createButtonRippleDrawable(int fillColor, int strokeColor, int radiusPx) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(radiusPx);
+        bg.setColor(fillColor);
+        if (strokeColor != Color.TRANSPARENT) {
+            bg.setStroke(dp(1), strokeColor);
+        }
+        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), bg, bg);
+    }
+
+    private void openKeyboardSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.error_open_settings, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showKeyboardPicker() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showInputMethodPicker();
+        }
+    }
+
+    private void refreshKeyboardStatus() {
+        boolean enabled = isKeyboardEnabled();
+        boolean selected = isKeyboardSelected();
+
+        if (tvEnableStatus != null && dotEnableStatus != null) {
+            tvEnableStatus.setText(enabled ? R.string.status_enabled : R.string.status_not_enabled);
+            tvEnableStatus.setTextColor(enabled ? colorEmerald : colorAmber);
+            dotEnableStatus.setBackground(createCircleDrawable(enabled ? colorEmerald : colorAmber));
+        }
+
+        if (tvActiveStatus != null && dotActiveStatus != null) {
+            tvActiveStatus.setText(selected ? R.string.status_selected : R.string.status_not_selected);
+            tvActiveStatus.setTextColor(selected ? colorEmerald : colorTextSecondary);
+            dotActiveStatus.setBackground(createCircleDrawable(selected ? colorEmerald : colorTextSecondary));
+        }
+    }
+
+    private Drawable createCircleDrawable(int color) {
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(color);
+        return circle;
+    }
+
+    private boolean isKeyboardEnabled() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) {
+            return false;
+        }
+        List<InputMethodInfo> enabledList = imm.getEnabledInputMethodList();
+        String ourPackage = getPackageName();
+        for (InputMethodInfo info : enabledList) {
+            if (ourPackage.equals(info.getPackageName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isKeyboardSelected() {
+        String defaultIme = Settings.Secure.getString(
+                getContentResolver(),
+                Settings.Secure.DEFAULT_INPUT_METHOD
+        );
+        if (defaultIme == null) {
+            return false;
+        }
+        String ourId = new ComponentName(this, MyKeyboardService.class).flattenToShortString();
+        String ourFullId = new ComponentName(this, MyKeyboardService.class).flattenToString();
+        return defaultIme.equals(ourId) || defaultIme.equals(ourFullId)
+                || defaultIme.startsWith(getPackageName() + "/");
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}

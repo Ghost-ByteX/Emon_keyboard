@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_midnight">#FF0B111A</color>
+    <color name="surface_card">#FF131C2B</color>
+    <color name="surface_card_border">#FF233147</color>
+    <color name="accent_teal">#FF2DD4BF</color>
+    <color name="accent_teal_dark">#FF0F766E</color>
+    <color name="accent_emerald">#FF10B981</color>
+    <color name="accent_amber">#FFF59E0B</color>
+    <color name="text_primary">#FFF8FAFC</color>
+    <color name="text_secondary">#FF94A3B8</color>
+
+    <color name="kb_background">#FF13161C</color>
+    <color name="kb_strip_background">#FF191D26</color>
+    <color name="kb_key_normal">#FF2A303C</color>
+    <color name="kb_key_normal_pressed">#FF3D4556</color>
+    <color name="kb_key_special">#FF1D222C</color>
+    <color name="kb_key_special_pressed">#FF2E3646</color>
+    <color name="kb_key_enter">#FF14B8A6</color>
+    <color name="kb_key_enter_pressed">#FF0D9488</color>
+    <color name="kb_key_text">#FFF1F5F9</color>
+    <color name="kb_key_hint">#FF94A3B8</color>
+    <color name="kb_chip_active">#FF14B8A6</color>
+    <color name="kb_chip_inactive">#FF242A35</color>
+</resources>

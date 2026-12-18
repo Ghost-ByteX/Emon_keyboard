@@ -1,0 +1,54 @@
+<resources>
+    <string name="app_name">EMON KEYBOARD</string>
+    <string name="ime_label">EMON KEYBOARD</string>
+    <string name="ime_subtype_en">English (QWERTY)</string>
+    <string name="ime_subtype_bn">বাংলা</string>
+    <string name="ime_subtype_avro">বাংলা (Avro)</string>
+
+    <string name="main_title">ইমন কীবোর্ড</string>
+    <string name="main_brand_en">EMON KEYBOARD</string>
+    <string name="main_subtitle">বাংলা, ইংরেজি ও অভ্র ফোনেটিক সিস্টেম কীবোর্ড</string>
+
+    <string name="status_card_title">কীবোর্ডের বর্তমান অবস্থা</string>
+    <string name="status_enabled">সিস্টেম কীবোর্ড সক্রিয় আছে</string>
+    <string name="status_not_enabled">কীবোর্ড এখনো সক্রিয় করা হয়নি</string>
+    <string name="status_selected">ডিফল্ট কীবোর্ড হিসেবে নির্বাচিত</string>
+    <string name="status_not_selected">ডিফল্ট কীবোর্ড হিসেবে নির্বাচন করুন</string>
+
+    <string name="step_1_badge">ধাপ ১</string>
+    <string name="step_1_title">কীবোর্ড সক্রিয় করুন</string>
+    <string name="step_1_desc">অ্যান্ড্রয়েড সেটিংস থেকে EMON KEYBOARD চালু (Enable) করুন যেন সব অ্যাপে ব্যবহার করা যায়।</string>
+    <string name="btn_open_settings">কীবোর্ড সেটিংস খুলুন</string>
+
+    <string name="step_2_badge">ধাপ ২</string>
+    <string name="step_2_title">ডিফল্ট কীবোর্ড নির্বাচন করুন</string>
+    <string name="step_2_desc">ইনপুট পদ্ধতি তালিকা থেকে EMON KEYBOARD বেছে নিন।</string>
+    <string name="btn_select_keyboard">কীবোর্ড নির্বাচন করুন</string>
+
+    <string name="test_typing_title">এখানে টাইপ করে পরীক্ষা করুন</string>
+    <string name="test_typing_hint">যেমন: ami bangla valobashi অথবা বাংলা লিখুন...</string>
+    <string name="btn_clear_text">মুছুন</string>
+
+    <string name="features_title">কীবোর্ডের সুবিধাসমূহ</string>
+    <string name="feature_1">৩টি মোড বাটন: EN (ইংরেজি), বাংলা (ফিক্সড), এবং Avro (ফোনেটিক)</string>
+    <string name="feature_2">অভ্র ফোনেটিক রিয়েল-টাইম রূপান্তর: ami = আমি, tumi = তুমি, bangla = বাংলা</string>
+    <string name="feature_3">দ্রুত মুছে ফেলার জন্য ব্যাকস্পেস লং-প্রেস ও ইমোজি প্যানেল</string>
+
+    <string name="settings_card_title">কীবোর্ড সেটিংস</string>
+    <string name="setting_haptic_title">কী-প্রেস ভাইব্রেশন</string>
+    <string name="setting_haptic_desc">প্রতিটি কী চাপলে হালকা ভাইব্রেশন অনুভূত হবে</string>
+
+    <string name="developer_credit_prefix">Developed by</string>
+    <string name="developer_credit_name">EMON</string>
+    <string name="error_open_settings">কীবোর্ড সেটিংস খোলা যায়নি। অনুগ্রহ করে ফোনের Settings &gt; System &gt; Languages &amp; input থেকে চালু করুন।</string>
+
+    <string name="cd_mode_switch">কীবোর্ড মোড পরিবর্তন করুন</string>
+    <string name="cd_shift">শিফট</string>
+    <string name="cd_backspace">ব্যাকস্পেস</string>
+    <string name="cd_enter">এন্টার</string>
+    <string name="cd_space">স্পেস</string>
+    <string name="cd_emoji">ইমোজি প্যানেল</string>
+    <string name="cd_symbols">চিহ্ন ও সংখ্যা</string>
+    <string name="cd_bengali_vowels">স্বরচিহ্ন ও বর্ণ প্যানেল</string>
+    <string name="cd_suggestion">শব্দ পরামর্শ</string>
+</resources>

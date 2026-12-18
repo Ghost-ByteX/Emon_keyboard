@@ -1,0 +1,6 @@
+{
+  "name": "EMON KEYBOARD",
+  "description": "Native Android system IME keyboard in Java supporting English QWERTY, fixed Bengali layout, and real-time Avro phonetic typing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
