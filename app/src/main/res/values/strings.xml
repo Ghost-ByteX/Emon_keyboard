@@ -37,6 +37,24 @@
     <string name="settings_card_title">কীবোর্ড সেটিংস</string>
     <string name="setting_haptic_title">কী-প্রেস ভাইব্রেশন</string>
     <string name="setting_haptic_desc">প্রতিটি কী চাপলে হালকা ভাইব্রেশন অনুভূত হবে</string>
+    <string name="setting_height_title">কীবোর্ডের উচ্চতা</string>
+    <string name="setting_key_size_title">কী-এর আকার</string>
+    <string name="setting_bottom_padding_title">নিচের ফাঁকা জায়গা (প্যাডিং)</string>
+    <string name="btn_reset_size">ডিফল্ট আকার</string>
+
+    <string name="clipboard_title">ক্লিপবোর্ড</string>
+    <string name="clipboard_section_pinned">📌 Pinned</string>
+    <string name="clipboard_section_recent">Recent</string>
+    <string name="clipboard_recent_empty">কোনো সাম্প্রতিক কপি করা লেখা নেই</string>
+    <string name="clipboard_empty">কপি করা কোনো লেখা নেই</string>
+    <string name="clipboard_clear_all">Clear All</string>
+    <string name="clipboard_pin">পিন করুন</string>
+    <string name="clipboard_unpin">আনপিন করুন</string>
+    <string name="clipboard_delete">মুছুন</string>
+    <string name="clipboard_cancel">বাতিল</string>
+    <string name="clipboard_hint">পেস্ট করতে ট্যাপ করুন • পিন/মুছতে ধরে রাখুন</string>
+
+    <string name="emoji_recent_empty">এখনো কোনো ইমোজি ব্যবহার করা হয়নি</string>
 
     <string name="developer_credit_prefix">Developed by</string>
     <string name="developer_credit_name">EMON</string>
@@ -48,6 +66,9 @@
     <string name="cd_enter">এন্টার</string>
     <string name="cd_space">স্পেস</string>
     <string name="cd_emoji">ইমোজি প্যানেল</string>
+    <string name="cd_clipboard">ক্লিপবোর্ড</string>
+    <string name="cd_danda">দাঁড়ি</string>
+    <string name="cd_comma_settings">কমা (সেটিংস খুলতে ধরে রাখুন)</string>
     <string name="cd_symbols">চিহ্ন ও সংখ্যা</string>
     <string name="cd_bengali_vowels">স্বরচিহ্ন ও বর্ণ প্যানেল</string>
     <string name="cd_suggestion">শব্দ পরামর্শ</string>

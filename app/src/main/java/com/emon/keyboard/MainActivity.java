@@ -25,6 +25,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -403,7 +404,149 @@ public class MainActivity extends Activity {
         row.setOnClickListener(v -> hapticSwitch.toggle());
         card.addView(row);
 
+        // Divider before size customization sliders
+        View divider = new View(this);
+        divider.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+        );
+        divLp.setMargins(0, dp(14), 0, dp(12));
+        card.addView(divider, divLp);
+
+        // 1. Keyboard Height slider
+        final TextView tvHeightVal = new TextView(this);
+        final SeekBar sbHeight = createSizeSlider(
+                card,
+                getString(R.string.setting_height_title),
+                tvHeightVal,
+                KeyboardPrefs.MIN_HEIGHT_PERCENT,
+                KeyboardPrefs.MAX_HEIGHT_PERCENT,
+                KeyboardPrefs.getHeightPercent(this),
+                "%",
+                value -> KeyboardPrefs.setHeightPercent(this, value)
+        );
+
+        // 2. Key Size slider
+        final TextView tvKeySizeVal = new TextView(this);
+        final SeekBar sbKeySize = createSizeSlider(
+                card,
+                getString(R.string.setting_key_size_title),
+                tvKeySizeVal,
+                KeyboardPrefs.MIN_KEY_SIZE_PERCENT,
+                KeyboardPrefs.MAX_KEY_SIZE_PERCENT,
+                KeyboardPrefs.getKeySizePercent(this),
+                "%",
+                value -> KeyboardPrefs.setKeySizePercent(this, value)
+        );
+
+        // 3. Bottom Padding slider
+        final TextView tvPaddingVal = new TextView(this);
+        final SeekBar sbPadding = createSizeSlider(
+                card,
+                getString(R.string.setting_bottom_padding_title),
+                tvPaddingVal,
+                KeyboardPrefs.MIN_BOTTOM_PADDING_DP,
+                KeyboardPrefs.MAX_BOTTOM_PADDING_DP,
+                KeyboardPrefs.getBottomPaddingDp(this),
+                "dp",
+                value -> KeyboardPrefs.setBottomPaddingDp(this, value)
+        );
+
+        // Reset button to restore default size settings
+        TextView btnReset = new TextView(this);
+        btnReset.setText(R.string.btn_reset_size);
+        btnReset.setTextColor(colorTeal);
+        btnReset.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        btnReset.setTypeface(Typeface.DEFAULT_BOLD);
+        btnReset.setGravity(Gravity.CENTER);
+        btnReset.setMinHeight(dp(40));
+        btnReset.setPadding(dp(14), dp(8), dp(14), dp(8));
+        btnReset.setBackground(createButtonRippleDrawable(
+                Color.parseColor("#1A2DD4BF"), colorTeal, dp(10)
+        ));
+        LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        resetLp.gravity = Gravity.END;
+        resetLp.setMargins(0, dp(6), 0, 0);
+        btnReset.setOnClickListener(v -> {
+            KeyboardPrefs.resetSizeDefaults(this);
+            sbHeight.setProgress(KeyboardPrefs.DEFAULT_HEIGHT_PERCENT - KeyboardPrefs.MIN_HEIGHT_PERCENT);
+            sbKeySize.setProgress(KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT - KeyboardPrefs.MIN_KEY_SIZE_PERCENT);
+            sbPadding.setProgress(KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP - KeyboardPrefs.MIN_BOTTOM_PADDING_DP);
+            tvHeightVal.setText(KeyboardPrefs.DEFAULT_HEIGHT_PERCENT + "%");
+            tvKeySizeVal.setText(KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT + "%");
+            tvPaddingVal.setText(KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP + "dp");
+        });
+        card.addView(btnReset, resetLp);
+
         return card;
+    }
+
+    private interface IntConsumer {
+        void accept(int value);
+    }
+
+    private SeekBar createSizeSlider(LinearLayout parent, String label, TextView valueView,
+                                     int min, int max, int current, String unit,
+                                     IntConsumer onChanged) {
+        LinearLayout labelRow = new LinearLayout(this);
+        labelRow.setOrientation(LinearLayout.HORIZONTAL);
+        labelRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams labelRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        labelRowLp.setMargins(0, dp(6), 0, dp(2));
+
+        TextView tvLabel = new TextView(this);
+        tvLabel.setText(label);
+        tvLabel.setTextColor(colorTextPrimary);
+        tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        labelRow.addView(tvLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        valueView.setText(current + unit);
+        valueView.setTextColor(colorTeal);
+        valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        valueView.setTypeface(Typeface.DEFAULT_BOLD);
+        labelRow.addView(valueView);
+
+        parent.addView(labelRow, labelRowLp);
+
+        SeekBar seekBar = new SeekBar(this);
+        seekBar.setMax(max - min);
+        seekBar.setProgress(Math.max(0, Math.min(max - min, current - min)));
+        seekBar.setThumbTintList(ColorStateList.valueOf(colorTeal));
+        seekBar.setProgressTintList(ColorStateList.valueOf(colorTeal));
+        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#FF334155")));
+        seekBar.setMinHeight(dp(40));
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int val = min + progress;
+                valueView.setText(val + unit);
+                if (fromUser) {
+                    onChanged.accept(val);
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+            }
+        });
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        sbLp.setMargins(0, 0, 0, dp(4));
+        parent.addView(seekBar, sbLp);
+        return seekBar;
     }
 
     private View buildFeaturesCard() {

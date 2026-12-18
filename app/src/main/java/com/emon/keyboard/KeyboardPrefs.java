@@ -3,13 +3,56 @@ package com.emon.keyboard;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Stores user preferences for EMON KEYBOARD.
+ * Stores user preferences, keyboard size settings, clipboard history, and recent emojis
+ * for EMON KEYBOARD.
  */
 public final class KeyboardPrefs {
 
     public static final String PREFS_NAME = "emon_keyboard_prefs";
     public static final String KEY_HAPTIC_ENABLED = "haptic_enabled";
+
+    public static final String KEY_HEIGHT_PERCENT = "kb_height_percent";
+    public static final String KEY_SIZE_PERCENT = "kb_key_size_percent";
+    public static final String KEY_BOTTOM_PADDING_DP = "kb_bottom_padding_dp";
+
+    public static final String KEY_CLIPBOARD_HISTORY = "kb_clipboard_history";
+    public static final String KEY_CLIPBOARD_PINNED = "kb_clipboard_pinned";
+    public static final String KEY_CLIPBOARD_RECENT = "kb_clipboard_recent";
+    public static final String KEY_RECENT_EMOJIS = "kb_recent_emojis";
+
+    public static final int DEFAULT_HEIGHT_PERCENT = 100;
+    public static final int MIN_HEIGHT_PERCENT = 75;
+    public static final int MAX_HEIGHT_PERCENT = 135;
+
+    public static final int DEFAULT_KEY_SIZE_PERCENT = 100;
+    public static final int MIN_KEY_SIZE_PERCENT = 80;
+    public static final int MAX_KEY_SIZE_PERCENT = 125;
+
+    public static final int DEFAULT_BOTTOM_PADDING_DP = 6;
+    public static final int MIN_BOTTOM_PADDING_DP = 0;
+    public static final int MAX_BOTTOM_PADDING_DP = 40;
+
+    public static final int MAX_CLIPBOARD_ITEMS = 20;
+    public static final int MAX_RECENT_EMOJIS = 32;
+
+    public static final class ClipboardItem {
+        public final String text;
+        public boolean pinned;
+        public final long timestamp;
+
+        public ClipboardItem(String text, boolean pinned, long timestamp) {
+            this.text = text;
+            this.pinned = pinned;
+            this.timestamp = timestamp;
+        }
+    }
 
     private KeyboardPrefs() {
     }
@@ -24,5 +67,279 @@ public final class KeyboardPrefs {
 
     public static void setHapticEnabled(Context context, boolean enabled) {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply();
+    }
+
+    public static int getHeightPercent(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT),
+                MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT);
+    }
+
+    public static void setHeightPercent(Context context, int percent) {
+        getPrefs(context).edit().putInt(KEY_HEIGHT_PERCENT,
+                clamp(percent, MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT)).apply();
+    }
+
+    public static int getKeySizePercent(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_SIZE_PERCENT, DEFAULT_KEY_SIZE_PERCENT),
+                MIN_KEY_SIZE_PERCENT, MAX_KEY_SIZE_PERCENT);
+    }
+
+    public static void setKeySizePercent(Context context, int percent) {
+        getPrefs(context).edit().putInt(KEY_SIZE_PERCENT,
+                clamp(percent, MIN_KEY_SIZE_PERCENT, MAX_KEY_SIZE_PERCENT)).apply();
+    }
+
+    public static int getBottomPaddingDp(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_BOTTOM_PADDING_DP, DEFAULT_BOTTOM_PADDING_DP),
+                MIN_BOTTOM_PADDING_DP, MAX_BOTTOM_PADDING_DP);
+    }
+
+    public static void setBottomPaddingDp(Context context, int paddingDp) {
+        getPrefs(context).edit().putInt(KEY_BOTTOM_PADDING_DP,
+                clamp(paddingDp, MIN_BOTTOM_PADDING_DP, MAX_BOTTOM_PADDING_DP)).apply();
+    }
+
+    public static void resetSizeDefaults(Context context) {
+        getPrefs(context).edit()
+                .putInt(KEY_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT)
+                .putInt(KEY_SIZE_PERCENT, DEFAULT_KEY_SIZE_PERCENT)
+                .putInt(KEY_BOTTOM_PADDING_DP, DEFAULT_BOTTOM_PADDING_DP)
+                .apply();
+    }
+
+    // ---- Clipboard history: separate Pinned (unlimited, forever) & Recent (max 20) ----
+
+    private static void migrateLegacyClipboardIfNeeded(Context context) {
+        SharedPreferences prefs = getPrefs(context);
+        if (!prefs.contains(KEY_CLIPBOARD_HISTORY)) {
+            return;
+        }
+        List<ClipboardItem> legacy = parseClipboardArray(prefs.getString(KEY_CLIPBOARD_HISTORY, "[]"), null);
+        List<ClipboardItem> pinned = parseClipboardArray(prefs.getString(KEY_CLIPBOARD_PINNED, "[]"), true);
+        List<ClipboardItem> recent = parseClipboardArray(prefs.getString(KEY_CLIPBOARD_RECENT, "[]"), false);
+
+        for (ClipboardItem item : legacy) {
+            if (item.pinned) {
+                if (!containsText(pinned, item.text)) {
+                    pinned.add(item);
+                }
+            } else if (!containsText(pinned, item.text) && !containsText(recent, item.text)) {
+                recent.add(item);
+            }
+        }
+        while (recent.size() > MAX_CLIPBOARD_ITEMS) {
+            recent.remove(recent.size() - 1);
+        }
+
+        prefs.edit()
+                .putString(KEY_CLIPBOARD_PINNED, serializeClipboardArray(pinned))
+                .putString(KEY_CLIPBOARD_RECENT, serializeClipboardArray(recent))
+                .remove(KEY_CLIPBOARD_HISTORY)
+                .commit();
+    }
+
+    public static List<ClipboardItem> getPinnedClipboardItems(Context context) {
+        migrateLegacyClipboardIfNeeded(context);
+        return parseClipboardArray(getPrefs(context).getString(KEY_CLIPBOARD_PINNED, "[]"), true);
+    }
+
+    public static List<ClipboardItem> getRecentClipboardItems(Context context) {
+        migrateLegacyClipboardIfNeeded(context);
+        List<ClipboardItem> recent = parseClipboardArray(getPrefs(context).getString(KEY_CLIPBOARD_RECENT, "[]"), false);
+        while (recent.size() > MAX_CLIPBOARD_ITEMS) {
+            recent.remove(recent.size() - 1);
+        }
+        return recent;
+    }
+
+    public static List<ClipboardItem> getClipboardHistory(Context context) {
+        List<ClipboardItem> pinned = getPinnedClipboardItems(context);
+        List<ClipboardItem> recent = getRecentClipboardItems(context);
+        List<ClipboardItem> combined = new ArrayList<>(pinned.size() + recent.size());
+        combined.addAll(pinned);
+        combined.addAll(recent);
+        return combined;
+    }
+
+    public static void addClipboardText(Context context, String rawText) {
+        if (rawText == null) {
+            return;
+        }
+        String text = rawText.trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        List<ClipboardItem> pinned = getPinnedClipboardItems(context);
+        if (containsText(pinned, text)) {
+            return;
+        }
+
+        List<ClipboardItem> recent = getRecentClipboardItems(context);
+        removeByText(recent, text);
+        recent.add(0, new ClipboardItem(text, false, System.currentTimeMillis()));
+        while (recent.size() > MAX_CLIPBOARD_ITEMS) {
+            recent.remove(recent.size() - 1);
+        }
+        getPrefs(context).edit()
+                .putString(KEY_CLIPBOARD_RECENT, serializeClipboardArray(recent))
+                .apply();
+    }
+
+    public static void togglePinClipboardItem(Context context, String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        List<ClipboardItem> pinned = getPinnedClipboardItems(context);
+        List<ClipboardItem> recent = getRecentClipboardItems(context);
+
+        if (containsText(pinned, text)) {
+            removeByText(pinned, text);
+            removeByText(recent, text);
+            recent.add(0, new ClipboardItem(text, false, System.currentTimeMillis()));
+            while (recent.size() > MAX_CLIPBOARD_ITEMS) {
+                recent.remove(recent.size() - 1);
+            }
+        } else {
+            removeByText(recent, text);
+            pinned.add(0, new ClipboardItem(text, true, System.currentTimeMillis()));
+        }
+
+        getPrefs(context).edit()
+                .putString(KEY_CLIPBOARD_PINNED, serializeClipboardArray(pinned))
+                .putString(KEY_CLIPBOARD_RECENT, serializeClipboardArray(recent))
+                .commit();
+    }
+
+    public static void deleteClipboardItem(Context context, String text) {
+        if (text == null) {
+            return;
+        }
+        List<ClipboardItem> pinned = getPinnedClipboardItems(context);
+        List<ClipboardItem> recent = getRecentClipboardItems(context);
+        removeByText(pinned, text);
+        removeByText(recent, text);
+
+        getPrefs(context).edit()
+                .putString(KEY_CLIPBOARD_PINNED, serializeClipboardArray(pinned))
+                .putString(KEY_CLIPBOARD_RECENT, serializeClipboardArray(recent))
+                .commit();
+    }
+
+    /**
+     * Clears ONLY unpinned Recent clipboard history. Pinned items are NEVER deleted by Clear All.
+     */
+    public static void clearRecentClipboardHistory(Context context) {
+        migrateLegacyClipboardIfNeeded(context);
+        getPrefs(context).edit()
+                .putString(KEY_CLIPBOARD_RECENT, "[]")
+                .commit();
+    }
+
+    public static void clearClipboardHistory(Context context) {
+        clearRecentClipboardHistory(context);
+    }
+
+    public static void clearAllClipboardIncludingPinnedForTests(Context context) {
+        getPrefs(context).edit()
+                .putString(KEY_CLIPBOARD_PINNED, "[]")
+                .putString(KEY_CLIPBOARD_RECENT, "[]")
+                .remove(KEY_CLIPBOARD_HISTORY)
+                .commit();
+    }
+
+    private static List<ClipboardItem> parseClipboardArray(String json, Boolean forcePinned) {
+        List<ClipboardItem> list = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject obj = array.optJSONObject(i);
+                if (obj == null) {
+                    continue;
+                }
+                String text = obj.optString("text", "");
+                if (text.isEmpty() || containsText(list, text)) {
+                    continue;
+                }
+                boolean isPinned = forcePinned != null ? forcePinned : obj.optBoolean("pinned", false);
+                long ts = obj.optLong("ts", 0L);
+                list.add(new ClipboardItem(text, isPinned, ts));
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
+    }
+
+    private static String serializeClipboardArray(List<ClipboardItem> items) {
+        JSONArray array = new JSONArray();
+        try {
+            for (ClipboardItem item : items) {
+                if (item == null || item.text == null || item.text.isEmpty()) {
+                    continue;
+                }
+                JSONObject obj = new JSONObject();
+                obj.put("text", item.text);
+                obj.put("pinned", item.pinned);
+                obj.put("ts", item.timestamp);
+                array.put(obj);
+            }
+        } catch (Exception ignored) {
+        }
+        return array.toString();
+    }
+
+    private static boolean containsText(List<ClipboardItem> list, String text) {
+        for (ClipboardItem item : list) {
+            if (text.equals(item.text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void removeByText(List<ClipboardItem> list, String text) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (text.equals(list.get(i).text)) {
+                list.remove(i);
+            }
+        }
+    }
+
+    // ---- Recently used emojis ----
+
+    public static List<String> getRecentEmojis(Context context) {
+        String json = getPrefs(context).getString(KEY_RECENT_EMOJIS, "[]");
+        List<String> list = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                String e = array.optString(i, "");
+                if (!e.isEmpty() && !list.contains(e)) {
+                    list.add(e);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
+    }
+
+    public static void recordRecentEmoji(Context context, String emoji) {
+        if (emoji == null || emoji.isEmpty()) {
+            return;
+        }
+        List<String> list = getRecentEmojis(context);
+        list.remove(emoji);
+        list.add(0, emoji);
+        while (list.size() > MAX_RECENT_EMOJIS) {
+            list.remove(list.size() - 1);
+        }
+        JSONArray array = new JSONArray();
+        for (String e : list) {
+            array.put(e);
+        }
+        getPrefs(context).edit().putString(KEY_RECENT_EMOJIS, array.toString()).apply();
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 }
