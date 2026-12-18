@@ -26,6 +26,7 @@ public final class KeyboardPrefs {
     public static final String KEY_CLIPBOARD_PINNED = "kb_clipboard_pinned";
     public static final String KEY_CLIPBOARD_RECENT = "kb_clipboard_recent";
     public static final String KEY_RECENT_EMOJIS = "kb_recent_emojis";
+    public static final String KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code";
 
     public static final int DEFAULT_HEIGHT_PERCENT = 100;
     public static final int MIN_HEIGHT_PERCENT = 75;
@@ -105,6 +106,14 @@ public final class KeyboardPrefs {
                 .putInt(KEY_SIZE_PERCENT, DEFAULT_KEY_SIZE_PERCENT)
                 .putInt(KEY_BOTTOM_PADDING_DP, DEFAULT_BOTTOM_PADDING_DP)
                 .apply();
+    }
+
+    public static int getLastSeenVersionCode(Context context) {
+        return getPrefs(context).getInt(KEY_LAST_SEEN_VERSION_CODE, -1);
+    }
+
+    public static void setLastSeenVersionCode(Context context, int versionCode) {
+        getPrefs(context).edit().putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode).commit();
     }
 
     // ---- Clipboard history: separate Pinned (unlimited, forever) & Recent (max 20) ----

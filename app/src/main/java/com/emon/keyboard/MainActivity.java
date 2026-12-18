@@ -1,6 +1,7 @@
 package com.emon.keyboard;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +9,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
@@ -51,6 +53,11 @@ public class MainActivity extends Activity {
     private View dotEnableStatus;
     private View dotActiveStatus;
     private EditText etTestInput;
+    private LinearLayout updateBannerView;
+    private TextView tvUpdateBannerText;
+    private Button btnCheckUpdate;
+    private TextView tvUpdateStatus;
+    private UpdateChecker.ReleaseInfo latestAvailableUpdate;
 
     private int colorBg;
     private int colorCard;
@@ -74,6 +81,8 @@ public class MainActivity extends Activity {
         initColors();
         setContentView(buildContentView());
         refreshKeyboardStatus();
+        maybeShowWhatsNewOnFirstOpen();
+        performUpdateCheck(true);
     }
 
     @Override
@@ -131,11 +140,13 @@ public class MainActivity extends Activity {
         });
 
         contentColumn.addView(buildHeroHeader());
+        contentColumn.addView(buildUpdateBanner());
         contentColumn.addView(buildStatusCard());
         contentColumn.addView(buildStep1Card());
         contentColumn.addView(buildStep2Card());
         contentColumn.addView(buildTestTypingCard());
         contentColumn.addView(buildSettingsCard());
+        contentColumn.addView(buildUpdateCard());
         contentColumn.addView(buildFeaturesCard());
         contentColumn.addView(buildDeveloperFooter());
 
@@ -481,7 +492,236 @@ public class MainActivity extends Activity {
         });
         card.addView(btnReset, resetLp);
 
+        // Divider before What's New button
+        View whatsNewDivider = new View(this);
+        whatsNewDivider.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams wnDivLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+        );
+        wnDivLp.setMargins(0, dp(14), 0, dp(12));
+        card.addView(whatsNewDivider, wnDivLp);
+
+        Button btnWhatsNew = createSecondaryButton(getString(R.string.btn_whats_new));
+        btnWhatsNew.setOnClickListener(v -> showWhatsNewDialog(false));
+        card.addView(btnWhatsNew);
+
         return card;
+    }
+
+    private View buildUpdateBanner() {
+        updateBannerView = new LinearLayout(this);
+        updateBannerView.setOrientation(LinearLayout.HORIZONTAL);
+        updateBannerView.setGravity(Gravity.CENTER_VERTICAL);
+        updateBannerView.setPadding(dp(14), dp(10), dp(14), dp(10));
+        updateBannerView.setBackground(createButtonRippleDrawable(
+                Color.parseColor("#242DD4BF"), colorTeal, dp(12)
+        ));
+        updateBannerView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams bannerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bannerLp.setMargins(0, 0, 0, dp(12));
+        updateBannerView.setLayoutParams(bannerLp);
+
+        tvUpdateBannerText = new TextView(this);
+        tvUpdateBannerText.setText(R.string.update_banner_available);
+        tvUpdateBannerText.setTextColor(colorTeal);
+        tvUpdateBannerText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvUpdateBannerText.setTypeface(Typeface.DEFAULT_BOLD);
+        updateBannerView.addView(tvUpdateBannerText, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        TextView tvTapDownload = new TextView(this);
+        tvTapDownload.setText(R.string.update_btn_download);
+        tvTapDownload.setTextColor(colorTextPrimary);
+        tvTapDownload.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvTapDownload.setTypeface(Typeface.DEFAULT_BOLD);
+        tvTapDownload.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tvTapDownload.setBackground(createRoundedBackground(
+                Color.parseColor("#FF0F766E"), colorTeal, dp(8)
+        ));
+        updateBannerView.addView(tvTapDownload);
+
+        updateBannerView.setOnClickListener(v -> {
+            if (latestAvailableUpdate != null && latestAvailableUpdate.isNewer) {
+                showUpdateAvailableDialog(latestAvailableUpdate);
+            }
+        });
+
+        return updateBannerView;
+    }
+
+    private View buildUpdateCard() {
+        LinearLayout card = createCard();
+
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.update_section_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        headerRow.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        TextView tvVersionBadge = new TextView(this);
+        tvVersionBadge.setText(getString(R.string.version_label_format, BuildConfig.VERSION_NAME));
+        tvVersionBadge.setTextColor(colorTeal);
+        tvVersionBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvVersionBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVersionBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tvVersionBadge.setBackground(createRoundedBackground(
+                Color.parseColor("#1A2DD4BF"), colorTeal, dp(12)
+        ));
+        headerRow.addView(tvVersionBadge);
+        card.addView(headerRow);
+
+        tvUpdateStatus = new TextView(this);
+        tvUpdateStatus.setTextColor(colorTextSecondary);
+        tvUpdateStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvUpdateStatus.setPadding(0, dp(8), 0, dp(12));
+        tvUpdateStatus.setVisibility(View.GONE);
+        card.addView(tvUpdateStatus);
+
+        btnCheckUpdate = createPrimaryButton(getString(R.string.btn_check_update));
+        btnCheckUpdate.setOnClickListener(v -> performUpdateCheck(false));
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        btnLp.setMargins(0, dp(12), 0, 0);
+        card.addView(btnCheckUpdate, btnLp);
+
+        return card;
+    }
+
+    private void maybeShowWhatsNewOnFirstOpen() {
+        int lastSeen = KeyboardPrefs.getLastSeenVersionCode(this);
+        if (lastSeen < BuildConfig.VERSION_CODE) {
+            showWhatsNewDialog(true);
+        }
+    }
+
+    private void showWhatsNewDialog(boolean markSeen) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.whats_new_title)
+                .setMessage(getString(R.string.whats_new_features))
+                .setCancelable(true)
+                .setPositiveButton(R.string.whats_new_ok, (dialog, which) -> {
+                    if (markSeen) {
+                        KeyboardPrefs.setLastSeenVersionCode(this, BuildConfig.VERSION_CODE);
+                    }
+                    dialog.dismiss();
+                })
+                .setOnCancelListener(dialog -> {
+                    if (markSeen) {
+                        KeyboardPrefs.setLastSeenVersionCode(this, BuildConfig.VERSION_CODE);
+                    }
+                })
+                .show();
+    }
+
+    private void performUpdateCheck(boolean silent) {
+        if (!silent) {
+            if (btnCheckUpdate != null) {
+                btnCheckUpdate.setEnabled(false);
+                btnCheckUpdate.setText(R.string.update_checking);
+            }
+            if (tvUpdateStatus != null) {
+                tvUpdateStatus.setText(R.string.update_checking);
+                tvUpdateStatus.setTextColor(colorTextSecondary);
+                tvUpdateStatus.setVisibility(View.VISIBLE);
+            }
+        }
+
+        UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME, new UpdateChecker.Callback() {
+            @Override
+            public void onResult(UpdateChecker.ReleaseInfo info) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!silent && btnCheckUpdate != null) {
+                    btnCheckUpdate.setEnabled(true);
+                    btnCheckUpdate.setText(R.string.btn_check_update);
+                }
+
+                if (info.isNewer) {
+                    latestAvailableUpdate = info;
+                    if (updateBannerView != null) {
+                        tvUpdateBannerText.setText(getString(R.string.update_banner_available)
+                                + " (v" + info.versionName + ")");
+                        updateBannerView.setVisibility(View.VISIBLE);
+                    }
+                    if (!silent) {
+                        if (tvUpdateStatus != null) {
+                            tvUpdateStatus.setText(R.string.update_banner_available);
+                            tvUpdateStatus.setTextColor(colorTeal);
+                            tvUpdateStatus.setVisibility(View.VISIBLE);
+                        }
+                        showUpdateAvailableDialog(info);
+                    }
+                } else if (!silent) {
+                    if (updateBannerView != null) {
+                        updateBannerView.setVisibility(View.GONE);
+                    }
+                    if (tvUpdateStatus != null) {
+                        tvUpdateStatus.setText(R.string.update_up_to_date);
+                        tvUpdateStatus.setTextColor(colorEmerald);
+                        tvUpdateStatus.setVisibility(View.VISIBLE);
+                    }
+                    Toast.makeText(MainActivity.this, R.string.update_up_to_date, Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (!silent) {
+                    if (btnCheckUpdate != null) {
+                        btnCheckUpdate.setEnabled(true);
+                        btnCheckUpdate.setText(R.string.btn_check_update);
+                    }
+                    if (tvUpdateStatus != null) {
+                        tvUpdateStatus.setText(R.string.update_check_failed);
+                        tvUpdateStatus.setTextColor(colorAmber);
+                        tvUpdateStatus.setVisibility(View.VISIBLE);
+                    }
+                    Toast.makeText(MainActivity.this, R.string.update_check_failed, Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+    }
+
+    private void showUpdateAvailableDialog(UpdateChecker.ReleaseInfo info) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String msg = getString(R.string.update_dialog_message_format, info.versionName, BuildConfig.VERSION_NAME);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.update_dialog_title)
+                .setMessage(msg)
+                .setPositiveButton(R.string.update_btn_download, (dialog, which) -> {
+                    if (UpdateChecker.isSafeHttpsUrl(info.downloadUrl)) {
+                        try {
+                            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl));
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(intent);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.update_btn_later, (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     private interface IntConsumer {
