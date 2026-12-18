@@ -13,11 +13,13 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
+    // Keep applicationId fixed forever to support in-place updates without uninstalling.
     applicationId = "com.emon.keyboard"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    // versionCode must increase on every update.
+    versionCode = 2
+    versionName = "1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
