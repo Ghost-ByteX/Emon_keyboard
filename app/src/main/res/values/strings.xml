@@ -57,9 +57,9 @@
     <string name="emoji_recent_empty">এখনো কোনো ইমোজি ব্যবহার করা হয়নি</string>
 
     <string name="btn_whats_new">What\'s New</string>
-    <string name="whats_new_title">নতুন কি আসলো?</string>
+    <string name="whats_new_title">EMON KEYBOARD 2.0 - নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
-    <string name="whats_new_features">• নতুন ম্যানুয়াল ছবি ক্রপ সিস্টেম: গ্যালারি থেকে ছবি বাছাই করলেই কীবোর্ডের অনুপাতে ক্রপ স্ক্রিন খুলবে\n• ছবি ড্র্যাগ করে সরান ও দুই আঙুলে জুম করে পছন্দমতো ফ্রেম ঠিক করুন\n• ক্রপ স্ক্রিনে কীবোর্ড কী প্রিভিউ দেখে নিন ফাইনাল লুক কেমন হবে\n• \"আবার ক্রপ করো\" বাটন দিয়ে গ্যালারি ছাড়াই একই ছবি আবার ক্রপ করা যাবে\n• ক্রপ করা ছবি অ্যাপের ভেতরেই সেভ থাকে, রিস্টার্টের পরেও হারায় না</string>
+    <string name="whats_new_features">• থিম ও নিজের ছবি\n• ফটো ক্রপ\n• ক্লিপবোর্ড পিন\n• ইউনিক ইমোজি\n• বাংলা সংখ্যা ও নম্বরপ্যাড\n• Avro ইংরেজি শব্দ অপশন\n• সব সিম্বল</string>
 
     <string name="update_section_title">অ্যাপ ভার্সন ও আপডেট</string>
     <string name="version_label_format">Version %1$s</string>
@@ -98,7 +98,7 @@
     <string name="theme_screen_title">থিম ও স্টাইল</string>
     <string name="btn_open_themes">থিম ও ছবি পরিবর্তন করুন</string>
     <string name="btn_edit_theme">থিম এডিট করো</string>
-    <string name="theme_summary_with_photo">%1$s • কাস্টম ছবি</string>
+    <string name="theme_custom_photo_label">কাস্টম ছবি</string>
     <string name="theme_preview_label">লাইভ প্রিভিউ</string>
     <string name="theme_gallery_title">থিম গ্যালারি</string>
     <string name="theme_gallery_desc">যেকোনো থিমে ট্যাপ করলেই সাথে সাথে কীবোর্ডে প্রযোজ্য হবে</string>
