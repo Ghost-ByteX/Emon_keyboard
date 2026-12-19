@@ -409,4 +409,110 @@ public class KeyboardFeaturesTest {
         assertTrue(toggle.isChecked());
         assertTrue(KeyboardPrefs.isShowNumberRow(context));
     }
+
+    @Test
+    public void voiceLanguageDefaultsToBanglaAndTogglesAndOverlayRenders() {
+        KeyboardPrefs.getPrefs(context).edit().remove(KeyboardPrefs.KEY_VOICE_LANG).commit();
+        assertEquals(KeyboardPrefs.VOICE_LANG_BN, KeyboardPrefs.getVoiceLanguage(context));
+        assertEquals(KeyboardPrefs.VOICE_LANG_EN, KeyboardPrefs.toggleVoiceLanguage(context));
+        assertEquals(KeyboardPrefs.VOICE_LANG_EN, KeyboardPrefs.getVoiceLanguage(context));
+        assertEquals(KeyboardPrefs.VOICE_LANG_BN, KeyboardPrefs.toggleVoiceLanguage(context));
+
+        VoiceOverlayView overlay = new VoiceOverlayView(context, new VoiceOverlayView.Listener() {
+            @Override public void onCancelRequested() {}
+            @Override public void onRetryRequested() {}
+            @Override public void onToggleLanguageRequested() {}
+        });
+        overlay.showListening(KeyboardPrefs.VOICE_LANG_BN);
+        android.widget.TextView status = overlay.findViewWithTag("voice_status_text");
+        assertEquals(context.getString(R.string.voice_listening), status.getText().toString());
+        android.widget.TextView langBadge = overlay.findViewWithTag("voice_lang_badge");
+        assertEquals(context.getString(R.string.voice_lang_badge_bn), langBadge.getText().toString());
+
+        overlay.showError(context.getString(R.string.voice_error_retry));
+        assertEquals(context.getString(R.string.voice_error_retry), status.getText().toString());
+        assertEquals(android.view.View.VISIBLE, overlay.findViewWithTag("voice_retry_button").getVisibility());
+    }
+
+    @Test
+    public void personalDictionaryLearnsAfterThreeSpacesPrioritizesSuggestionsAndBlocksPasswords() {
+        KeyboardPrefs.clearPersonalDictionary(context);
+
+        // Under threshold (2 times) -> not learned yet
+        KeyboardPrefs.recordTypedWord(context, "Rafiqul", null);
+        KeyboardPrefs.recordTypedWord(context, "Rafiqul", null);
+        assertEquals(0, KeyboardPrefs.getLearnedWords(context).size());
+
+        // 3rd time -> learned!
+        KeyboardPrefs.recordTypedWord(context, "rafiqul", null);
+        List<KeyboardPrefs.LearnedWord> learned = KeyboardPrefs.getLearnedWords(context);
+        assertEquals(1, learned.size());
+        assertEquals(3, learned.get(0).count);
+
+        // Learned English word appears in center (best/default slot 1) after typing 2 letters
+        String[] enSugg = SuggestionEngine.getSuggestions(KeyboardLayouts.Mode.EN, "ra", "", learned);
+        assertTrue("Expected learned word Rafiqul in center slot, got " + enSugg[1],
+                "Rafiqul".equalsIgnoreCase(enSugg[1]));
+
+        // Learned Bengali/Avro word matches by roman prefix AND Bengali prefix
+        KeyboardPrefs.recordTypedWord(context, "রাহিম", "rahim");
+        KeyboardPrefs.recordTypedWord(context, "রাহিম", "rahim");
+        KeyboardPrefs.recordTypedWord(context, "রাহিম", "rahim");
+        List<KeyboardPrefs.LearnedWord> withBn = KeyboardPrefs.getLearnedWords(context);
+        String[] avroSugg = SuggestionEngine.getSuggestions(KeyboardLayouts.Mode.AVRO, "ra", "", withBn);
+        assertEquals("ra", avroSugg[0]); // exact raw English stays first
+        assertEquals("রাহিম", avroSugg[1]); // learned Bengali word is bold default middle
+
+        String[] bnSugg = SuggestionEngine.getSuggestions(KeyboardLayouts.Mode.BANGLA, "রা", "", withBn);
+        assertEquals("রাহিম", bnSugg[1]);
+
+        // Password detection blocks text passwords, visible passwords, web passwords, and PIN passwords
+        android.view.inputmethod.EditorInfo pw = new android.view.inputmethod.EditorInfo();
+        pw.inputType = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        assertTrue(KeyboardPrefs.isPasswordEditorInfo(pw));
+
+        pw.inputType = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+        assertTrue(KeyboardPrefs.isPasswordEditorInfo(pw));
+
+        pw.inputType = android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        assertTrue(KeyboardPrefs.isPasswordEditorInfo(pw));
+
+        pw.inputType = android.text.InputType.TYPE_CLASS_TEXT;
+        assertFalse(KeyboardPrefs.isPasswordEditorInfo(pw));
+
+        // Delete single word & clear all
+        KeyboardPrefs.deleteLearnedWord(context, "Rafiqul");
+        assertEquals(1, KeyboardPrefs.getLearnedWords(context).size());
+        KeyboardPrefs.clearPersonalDictionary(context);
+        assertEquals(0, KeyboardPrefs.getLearnedWords(context).size());
+    }
+
+    @Test
+    public void oneHandModePrefsToggleSideAndMainActivitySwitchWork() {
+        KeyboardPrefs.getPrefs(context).edit()
+                .remove(KeyboardPrefs.KEY_ONE_HAND_ENABLED)
+                .remove(KeyboardPrefs.KEY_ONE_HAND_SIDE)
+                .commit();
+        assertFalse(KeyboardPrefs.isOneHandEnabled(context));
+        assertEquals(KeyboardPrefs.ONE_HAND_SIDE_RIGHT, KeyboardPrefs.getOneHandSide(context));
+
+        assertEquals(KeyboardPrefs.ONE_HAND_SIDE_LEFT, KeyboardPrefs.toggleOneHandSide(context));
+        assertEquals(KeyboardPrefs.ONE_HAND_SIDE_LEFT, KeyboardPrefs.getOneHandSide(context));
+        assertEquals(KeyboardPrefs.ONE_HAND_SIDE_RIGHT, KeyboardPrefs.toggleOneHandSide(context));
+
+        MainActivity activity = org.robolectric.Robolectric.buildActivity(MainActivity.class)
+                .create().start().resume().get();
+        android.widget.Switch oneHandSwitch = activity.getWindow().getDecorView()
+                .findViewWithTag("toggle_one_hand_switch");
+        org.junit.Assert.assertNotNull(oneHandSwitch);
+        assertFalse(oneHandSwitch.isChecked());
+
+        oneHandSwitch.performClick();
+        assertTrue(oneHandSwitch.isChecked());
+        assertTrue(KeyboardPrefs.isOneHandEnabled(context));
+
+        oneHandSwitch.performClick();
+        assertFalse(oneHandSwitch.isChecked());
+        assertFalse(KeyboardPrefs.isOneHandEnabled(context));
+    }
 }

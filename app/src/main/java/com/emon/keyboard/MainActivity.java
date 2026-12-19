@@ -63,6 +63,10 @@ public class MainActivity extends Activity {
     private UpdateChecker.ReleaseInfo latestAvailableUpdate;
     private TextView tvActiveThemeName;
     private View viewActiveThemeSwatch;
+    private Switch oneHandSwitch;
+    private TextView tvMyWordsCountBadge;
+    private LinearLayout myWordsListContainer;
+    private Button btnClearMyWords;
 
     private int colorBg;
     private int colorCard;
@@ -95,6 +99,13 @@ public class MainActivity extends Activity {
         super.onResume();
         refreshKeyboardStatus();
         refreshActiveThemeSummary();
+        if (oneHandSwitch != null) {
+            boolean enabled = KeyboardPrefs.isOneHandEnabled(this);
+            if (oneHandSwitch.isChecked() != enabled) {
+                oneHandSwitch.setChecked(enabled);
+            }
+        }
+        refreshPersonalDictionaryList();
     }
 
     private void initColors() {
@@ -152,6 +163,7 @@ public class MainActivity extends Activity {
         contentColumn.addView(buildStep2Card());
         contentColumn.addView(buildTestTypingCard());
         contentColumn.addView(buildSettingsCard());
+        contentColumn.addView(buildPersonalDictionaryCard());
         contentColumn.addView(buildUpdateCard());
         contentColumn.addView(buildPrivacyCard());
         contentColumn.addView(buildInstallHelpCard());
@@ -565,6 +577,66 @@ public class MainActivity extends Activity {
         numRowToggle.setOnClickListener(v -> numberRowSwitch.toggle());
         card.addView(numRowToggle);
 
+        // Divider before One-Hand Mode toggle
+        View oneHandDivider = new View(this);
+        oneHandDivider.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams ohDivLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+        );
+        ohDivLp.setMargins(0, dp(12), 0, dp(12));
+        card.addView(oneHandDivider, ohDivLp);
+
+        // One-Hand Mode toggle ("এক হাতে টাইপ")
+        LinearLayout oneHandToggleRow = new LinearLayout(this);
+        oneHandToggleRow.setOrientation(LinearLayout.HORIZONTAL);
+        oneHandToggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        oneHandToggleRow.setMinimumHeight(dp(48));
+
+        LinearLayout ohLabelsCol = new LinearLayout(this);
+        ohLabelsCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvOhTitle = new TextView(this);
+        tvOhTitle.setText(R.string.setting_one_hand_title);
+        tvOhTitle.setTextColor(colorTextPrimary);
+        tvOhTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvOhTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        ohLabelsCol.addView(tvOhTitle);
+
+        TextView tvOhDesc = new TextView(this);
+        tvOhDesc.setText(R.string.setting_one_hand_desc);
+        tvOhDesc.setTextColor(colorTextSecondary);
+        tvOhDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvOhDesc.setPadding(0, dp(2), 0, 0);
+        ohLabelsCol.addView(tvOhDesc);
+
+        LinearLayout.LayoutParams ohLabelsLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        ohLabelsLp.setMargins(0, 0, dp(12), 0);
+        oneHandToggleRow.addView(ohLabelsCol, ohLabelsLp);
+
+        oneHandSwitch = new Switch(this);
+        oneHandSwitch.setTag("toggle_one_hand_switch");
+        oneHandSwitch.setChecked(KeyboardPrefs.isOneHandEnabled(this));
+        oneHandSwitch.setMinWidth(dp(48));
+        oneHandSwitch.setMinHeight(dp(48));
+        oneHandSwitch.setThumbTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{colorTeal, Color.parseColor("#FF94A3B8")}
+        ));
+        oneHandSwitch.setTrackTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{Color.parseColor("#552DD4BF"), Color.parseColor("#FF334155")}
+        ));
+        oneHandSwitch.setContentDescription(getString(R.string.setting_one_hand_title));
+        oneHandSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                KeyboardPrefs.setOneHandEnabled(this, isChecked)
+        );
+        oneHandToggleRow.addView(oneHandSwitch);
+
+        oneHandToggleRow.setOnClickListener(v -> oneHandSwitch.toggle());
+        card.addView(oneHandToggleRow);
+
         // Divider before size customization sliders
         View divider = new View(this);
         divider.setBackgroundColor(colorCardBorder);
@@ -674,6 +746,160 @@ public class MainActivity extends Activity {
             swatch.setStroke(dp(2), hasPhoto ? colorCardBorder : active.bgColor);
             viewActiveThemeSwatch.setBackground(swatch);
         }
+    }
+
+    private View buildPersonalDictionaryCard() {
+        LinearLayout card = createCard();
+
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.my_words_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        headerRow.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        tvMyWordsCountBadge = new TextView(this);
+        tvMyWordsCountBadge.setTextColor(colorTeal);
+        tvMyWordsCountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvMyWordsCountBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        tvMyWordsCountBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tvMyWordsCountBadge.setBackground(createRoundedBackground(
+                Color.parseColor("#1A2DD4BF"), colorTeal, dp(12)
+        ));
+        headerRow.addView(tvMyWordsCountBadge);
+        card.addView(headerRow);
+
+        TextView desc = new TextView(this);
+        desc.setText(R.string.my_words_desc);
+        desc.setTextColor(colorTextSecondary);
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        desc.setPadding(0, dp(6), 0, dp(10));
+        card.addView(desc);
+
+        myWordsListContainer = new LinearLayout(this);
+        myWordsListContainer.setOrientation(LinearLayout.VERTICAL);
+        card.addView(myWordsListContainer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        btnClearMyWords = createSecondaryButton(getString(R.string.my_words_clear_all));
+        btnClearMyWords.setTag("my_words_clear_all_button");
+        btnClearMyWords.setOnClickListener(v -> confirmClearAllLearnedWords());
+        LinearLayout.LayoutParams clearLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        clearLp.setMargins(0, dp(12), 0, 0);
+        card.addView(btnClearMyWords, clearLp);
+
+        refreshPersonalDictionaryList();
+        return card;
+    }
+
+    private void refreshPersonalDictionaryList() {
+        if (myWordsListContainer == null) {
+            return;
+        }
+        myWordsListContainer.removeAllViews();
+        List<KeyboardPrefs.LearnedWord> learned = KeyboardPrefs.getLearnedWords(this);
+
+        if (tvMyWordsCountBadge != null) {
+            tvMyWordsCountBadge.setText(String.valueOf(learned.size()));
+        }
+        if (btnClearMyWords != null) {
+            btnClearMyWords.setVisibility(learned.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+
+        if (learned.isEmpty()) {
+            TextView tvEmpty = new TextView(this);
+            tvEmpty.setText(R.string.my_words_empty);
+            tvEmpty.setTextColor(colorTextSecondary);
+            tvEmpty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            tvEmpty.setPadding(dp(12), dp(12), dp(12), dp(12));
+            tvEmpty.setBackground(createRoundedBackground(
+                    Color.parseColor("#FF0E1624"), colorCardBorder, dp(10)
+            ));
+            myWordsListContainer.addView(tvEmpty);
+            return;
+        }
+
+        for (int i = 0; i < learned.size(); i++) {
+            final KeyboardPrefs.LearnedWord item = learned.get(i);
+            LinearLayout wordRow = new LinearLayout(this);
+            wordRow.setOrientation(LinearLayout.HORIZONTAL);
+            wordRow.setGravity(Gravity.CENTER_VERTICAL);
+            wordRow.setMinimumHeight(dp(48));
+            wordRow.setPadding(dp(12), dp(8), dp(12), dp(8));
+            wordRow.setBackground(createButtonRippleDrawable(
+                    Color.parseColor("#FF0E1624"), colorCardBorder, dp(10)
+            ));
+            wordRow.setOnClickListener(v -> confirmDeleteLearnedWord(item.word));
+
+            TextView tvWord = new TextView(this);
+            tvWord.setText(item.word);
+            tvWord.setTextColor(colorTextPrimary);
+            tvWord.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            tvWord.setTypeface(Typeface.DEFAULT_BOLD);
+            wordRow.addView(tvWord, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ));
+
+            TextView tvCount = new TextView(this);
+            tvCount.setText(getString(R.string.my_words_count_format, item.count));
+            tvCount.setTextColor(colorTeal);
+            tvCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            tvCount.setTypeface(Typeface.DEFAULT_BOLD);
+            tvCount.setPadding(dp(8), dp(2), dp(10), dp(2));
+            wordRow.addView(tvCount);
+
+            TextView tvDel = new TextView(this);
+            tvDel.setText("✕");
+            tvDel.setTextColor(colorAmber);
+            tvDel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            tvDel.setTypeface(Typeface.DEFAULT_BOLD);
+            tvDel.setContentDescription(getString(R.string.clipboard_delete));
+            wordRow.addView(tvDel);
+
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            rowLp.setMargins(0, 0, 0, i < learned.size() - 1 ? dp(6) : 0);
+            myWordsListContainer.addView(wordRow, rowLp);
+        }
+    }
+
+    private void confirmDeleteLearnedWord(String word) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.my_words_delete_title)
+                .setMessage(getString(R.string.my_words_delete_msg, word))
+                .setPositiveButton(R.string.clipboard_delete, (dialog, which) -> {
+                    KeyboardPrefs.deleteLearnedWord(this, word);
+                    refreshPersonalDictionaryList();
+                    Toast.makeText(this, R.string.my_words_deleted_toast, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.clipboard_cancel, (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void confirmClearAllLearnedWords() {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.my_words_clear_confirm_title)
+                .setMessage(R.string.my_words_clear_confirm_msg)
+                .setPositiveButton(R.string.my_words_clear_all, (dialog, which) -> {
+                    KeyboardPrefs.clearPersonalDictionary(this);
+                    refreshPersonalDictionaryList();
+                    Toast.makeText(this, R.string.my_words_cleared_toast, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.clipboard_cancel, (dialog, which) -> dialog.dismiss())
+                .show();
     }
 
     private View buildUpdateBanner() {

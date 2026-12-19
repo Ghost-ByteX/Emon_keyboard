@@ -231,15 +231,21 @@ public final class SuggestionEngine {
      * ordered so that index 1 (center) is the primary/best suggestion.
      */
     public static String[] getSuggestions(Mode mode, String currentWord, String previousWordAfterSpace) {
-        String[] result = new String[]{"", "", ""};
+        return getSuggestions(mode, currentWord, previousWordAfterSpace, Collections.emptyList());
+    }
+
+    public static String[] getSuggestions(Mode mode, String currentWord, String previousWordAfterSpace,
+                                          List<KeyboardPrefs.LearnedWord> learnedWords) {
+        List<KeyboardPrefs.LearnedWord> safeLearned =
+                learnedWords != null ? learnedWords : Collections.emptyList();
 
         if (currentWord != null && !currentWord.isEmpty()) {
             if (mode == Mode.EN) {
-                return arrangeThreeCenterBest(matchEnglish(currentWord));
+                return arrangeThreeCenterBest(matchEnglish(currentWord, safeLearned));
             } else if (mode == Mode.BANGLA) {
-                return arrangeThreeCenterBest(matchBanglaFixed(currentWord));
+                return arrangeThreeCenterBest(matchBanglaFixed(currentWord, safeLearned));
             } else {
-                return getAvroSuggestions(currentWord);
+                return getAvroSuggestions(currentWord, safeLearned);
             }
         }
 
@@ -268,10 +274,20 @@ public final class SuggestionEngine {
         }
     }
 
-    private static List<String> matchEnglish(String prefix) {
+    private static List<String> matchEnglish(String prefix, List<KeyboardPrefs.LearnedWord> learnedWords) {
         String lower = prefix.toLowerCase(Locale.US);
         boolean capitalize = Character.isUpperCase(prefix.charAt(0));
-        List<String> out = new ArrayList<>(3);
+        Set<String> out = new LinkedHashSet<>(3);
+
+        // Learned personal dictionary words always come first
+        for (KeyboardPrefs.LearnedWord lw : learnedWords) {
+            if (lw.word != null && isAsciiWord(lw.word) && lw.word.toLowerCase(Locale.US).startsWith(lower)) {
+                out.add(capitalize ? capitalizeFirst(lw.word) : lw.word);
+                if (out.size() >= 3) {
+                    return new ArrayList<>(out);
+                }
+            }
+        }
 
         for (String word : EN_WORDS) {
             if (word.startsWith(lower)) {
@@ -281,11 +297,22 @@ public final class SuggestionEngine {
                 }
             }
         }
-        return out;
+        return new ArrayList<>(out);
     }
 
-    private static List<String> matchBanglaFixed(String prefix) {
-        List<String> out = new ArrayList<>(3);
+    private static List<String> matchBanglaFixed(String prefix, List<KeyboardPrefs.LearnedWord> learnedWords) {
+        Set<String> out = new LinkedHashSet<>(3);
+
+        // Learned Bengali words always come first
+        for (KeyboardPrefs.LearnedWord lw : learnedWords) {
+            if (lw.word != null && lw.word.startsWith(prefix)) {
+                out.add(lw.word);
+                if (out.size() >= 3) {
+                    return new ArrayList<>(out);
+                }
+            }
+        }
+
         for (BnEntry entry : BN_ENTRIES) {
             if (entry.bn.startsWith(prefix)) {
                 out.add(entry.bn);
@@ -294,18 +321,18 @@ public final class SuggestionEngine {
                 }
             }
         }
-        return out;
+        return new ArrayList<>(out);
     }
 
     /**
      * In Avro mode when typing Latin letters:
      * - Slot 0 (left): exact English text typed (never converted)
-     * - Slot 1 (middle, bold, default): best Bengali conversion
-     * - Slot 2 (right): secondary Bengali suggestion
+     * - Slot 1 (middle, bold, default): best Bengali conversion (learned words first)
+     * - Slot 2 (right): secondary suggestion
      */
-    private static String[] getAvroSuggestions(String input) {
+    private static String[] getAvroSuggestions(String input, List<KeyboardPrefs.LearnedWord> learnedWords) {
         boolean hasAsciiLetter = containsAsciiLetter(input);
-        List<String> bnMatches = matchAvroBanglaCandidates(input, hasAsciiLetter ? 2 : 3);
+        List<String> bnMatches = matchAvroBanglaCandidates(input, hasAsciiLetter ? 2 : 3, learnedWords);
 
         if (!hasAsciiLetter) {
             return arrangeThreeCenterBest(bnMatches);
@@ -316,12 +343,29 @@ public final class SuggestionEngine {
         return new String[]{input, primaryBn, secondaryBn};
     }
 
-    private static List<String> matchAvroBanglaCandidates(String latinPrefix, int limit) {
+    private static List<String> matchAvroBanglaCandidates(String latinPrefix, int limit,
+                                                          List<KeyboardPrefs.LearnedWord> learnedWords) {
         String lowerLatin = latinPrefix.toLowerCase(Locale.US);
         String bnPrefix = AvroParser.stripTrailingHasant(AvroParser.parse(latinPrefix));
         Set<String> out = new LinkedHashSet<>(limit);
 
-        // 1. Exact Roman phonetic match or exact Bengali conversion comes first (default bold center)
+        // 0. Learned personal dictionary words matching Roman key, Bengali prefix, or English text come FIRST
+        for (KeyboardPrefs.LearnedWord lw : learnedWords) {
+            if (lw.word == null || lw.word.isEmpty()) {
+                continue;
+            }
+            boolean romanMatch = !lw.romanKey.isEmpty() && lw.romanKey.startsWith(lowerLatin);
+            boolean bnMatch = !bnPrefix.isEmpty() && lw.word.startsWith(bnPrefix);
+            boolean directMatch = lw.word.toLowerCase(Locale.US).startsWith(lowerLatin);
+            if (romanMatch || bnMatch || directMatch) {
+                out.add(lw.word);
+                if (out.size() >= limit) {
+                    return new ArrayList<>(out);
+                }
+            }
+        }
+
+        // 1. Exact Roman phonetic match or exact Bengali conversion comes next
         for (BnEntry entry : BN_ENTRIES) {
             if (entry.romanKey.equals(lowerLatin) || (!bnPrefix.isEmpty() && entry.bn.equals(bnPrefix))) {
                 out.add(entry.bn);
@@ -378,6 +422,19 @@ public final class SuggestionEngine {
             }
         }
         return false;
+    }
+
+    private static boolean isAsciiWord(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\u0980' && c <= '\u09FF') {
+                return false;
+            }
+        }
+        return containsAsciiLetter(text);
     }
 
     private static boolean matchesNormalizedRoman(String romanKey, String input) {

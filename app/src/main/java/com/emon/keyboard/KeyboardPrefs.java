@@ -2,12 +2,16 @@ package com.emon.keyboard;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Stores user preferences, keyboard size settings, clipboard history, and recent emojis
@@ -39,6 +43,20 @@ public final class KeyboardPrefs {
     public static final String KEY_TRANSPARENCY_PERCENT = "kb_key_transparency_percent";
     public static final String KEY_CORNER_RADIUS_DP = "kb_key_corner_radius_dp";
     public static final String KEY_BORDER_ENABLED = "kb_key_border_enabled";
+
+    // Voice typing, Personal dictionary, One-hand mode preferences
+    public static final String KEY_VOICE_LANG = "kb_voice_lang";
+    public static final String VOICE_LANG_BN = "bn-BD";
+    public static final String VOICE_LANG_EN = "en-US";
+
+    public static final String KEY_ONE_HAND_ENABLED = "kb_one_hand_enabled";
+    public static final String KEY_ONE_HAND_SIDE = "kb_one_hand_side";
+    public static final String ONE_HAND_SIDE_RIGHT = "right";
+    public static final String ONE_HAND_SIDE_LEFT = "left";
+
+    public static final String KEY_PERSONAL_DICT = "kb_personal_dict";
+    public static final int LEARN_WORD_THRESHOLD = 3;
+    public static final int MAX_PERSONAL_DICT_ENTRIES = 500;
 
     public static final int DEFAULT_HEIGHT_PERCENT = 100;
     public static final int MIN_HEIGHT_PERCENT = 75;
@@ -82,6 +100,20 @@ public final class KeyboardPrefs {
         public ClipboardItem(String text, boolean pinned, long timestamp) {
             this.text = text;
             this.pinned = pinned;
+            this.timestamp = timestamp;
+        }
+    }
+
+    public static final class LearnedWord {
+        public final String word;
+        public final String romanKey;
+        public int count;
+        public long timestamp;
+
+        public LearnedWord(String word, String romanKey, int count, long timestamp) {
+            this.word = word;
+            this.romanKey = romanKey != null ? romanKey : "";
+            this.count = count;
             this.timestamp = timestamp;
         }
     }
@@ -514,6 +546,218 @@ public final class KeyboardPrefs {
             array.put(e);
         }
         getPrefs(context).edit().putString(KEY_RECENT_EMOJIS, array.toString()).apply();
+    }
+
+    // ---- Voice Typing language ----
+
+    public static String getVoiceLanguage(Context context) {
+        String lang = getPrefs(context).getString(KEY_VOICE_LANG, VOICE_LANG_BN);
+        return VOICE_LANG_EN.equals(lang) ? VOICE_LANG_EN : VOICE_LANG_BN;
+    }
+
+    public static void setVoiceLanguage(Context context, String langCode) {
+        String safe = VOICE_LANG_EN.equals(langCode) ? VOICE_LANG_EN : VOICE_LANG_BN;
+        getPrefs(context).edit().putString(KEY_VOICE_LANG, safe).commit();
+    }
+
+    public static String toggleVoiceLanguage(Context context) {
+        String next = VOICE_LANG_BN.equals(getVoiceLanguage(context)) ? VOICE_LANG_EN : VOICE_LANG_BN;
+        setVoiceLanguage(context, next);
+        return next;
+    }
+
+    // ---- One-Hand Mode ----
+
+    public static boolean isOneHandEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_ONE_HAND_ENABLED, false);
+    }
+
+    public static void setOneHandEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_ONE_HAND_ENABLED, enabled).commit();
+    }
+
+    public static String getOneHandSide(Context context) {
+        String side = getPrefs(context).getString(KEY_ONE_HAND_SIDE, ONE_HAND_SIDE_RIGHT);
+        return ONE_HAND_SIDE_LEFT.equals(side) ? ONE_HAND_SIDE_LEFT : ONE_HAND_SIDE_RIGHT;
+    }
+
+    public static void setOneHandSide(Context context, String side) {
+        String safe = ONE_HAND_SIDE_LEFT.equals(side) ? ONE_HAND_SIDE_LEFT : ONE_HAND_SIDE_RIGHT;
+        getPrefs(context).edit().putString(KEY_ONE_HAND_SIDE, safe).commit();
+    }
+
+    public static String toggleOneHandSide(Context context) {
+        String next = ONE_HAND_RIGHT_OR_LEFT_FLIP(getOneHandSide(context));
+        setOneHandSide(context, next);
+        return next;
+    }
+
+    private static String ONE_HAND_RIGHT_OR_LEFT_FLIP(String current) {
+        return ONE_HAND_SIDE_LEFT.equals(current) ? ONE_HAND_SIDE_RIGHT : ONE_HAND_SIDE_LEFT;
+    }
+
+    // ---- Password detection ----
+
+    public static boolean isPasswordEditorInfo(EditorInfo info) {
+        if (info == null) {
+            return false;
+        }
+        int inputType = info.inputType;
+        int inputClass = inputType & InputType.TYPE_MASK_CLASS;
+        int variation = inputType & InputType.TYPE_MASK_VARIATION;
+        if (inputClass == InputType.TYPE_CLASS_TEXT) {
+            return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+        }
+        if (inputClass == InputType.TYPE_CLASS_NUMBER) {
+            return variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        }
+        return false;
+    }
+
+    // ---- Personal Dictionary (Learn Words) ----
+
+    public static boolean isLearnableWord(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String word = raw.trim();
+        if (word.length() < 2 || word.length() > 40) {
+            return false;
+        }
+        boolean hasLetter = false;
+        for (int i = 0; i < word.length(); i++) {
+            char c = word.charAt(i);
+            if (Character.isLetter(c) || (c >= '\u0980' && c <= '\u09FF' && !(c >= '\u09E6' && c <= '\u09EF'))) {
+                hasLetter = true;
+                break;
+            }
+        }
+        return hasLetter;
+    }
+
+    public static void recordTypedWord(Context context, String rawWord, String optionalRomanKey) {
+        if (!isLearnableWord(rawWord)) {
+            return;
+        }
+        String word = rawWord.trim();
+        String roman = optionalRomanKey != null ? optionalRomanKey.trim().toLowerCase(Locale.US) : "";
+        String normWord = word.toLowerCase(Locale.US);
+
+        List<LearnedWord> entries = loadAllPersonalDictEntries(context);
+        LearnedWord matched = null;
+        for (LearnedWord item : entries) {
+            if (item.word.toLowerCase(Locale.US).equals(normWord)) {
+                matched = item;
+                break;
+            }
+        }
+
+        long now = System.currentTimeMillis();
+        if (matched != null) {
+            matched.count += 1;
+            matched.timestamp = now;
+            if (matched.romanKey.isEmpty() && !roman.isEmpty()) {
+                entries.remove(matched);
+                entries.add(new LearnedWord(matched.word, roman, matched.count, now));
+            }
+        } else {
+            entries.add(new LearnedWord(word, roman, 1, now));
+        }
+
+        if (entries.size() > MAX_PERSONAL_DICT_ENTRIES) {
+            Collections.sort(entries, (a, b) -> {
+                int cmp = Integer.compare(b.count, a.count);
+                if (cmp != 0) {
+                    return cmp;
+                }
+                return Long.compare(b.timestamp, a.timestamp);
+            });
+            while (entries.size() > MAX_PERSONAL_DICT_ENTRIES) {
+                entries.remove(entries.size() - 1);
+            }
+        }
+
+        savePersonalDictEntries(context, entries);
+    }
+
+    public static List<LearnedWord> getLearnedWords(Context context) {
+        List<LearnedWord> all = loadAllPersonalDictEntries(context);
+        List<LearnedWord> learned = new ArrayList<>();
+        for (LearnedWord item : all) {
+            if (item.count >= LEARN_WORD_THRESHOLD) {
+                learned.add(item);
+            }
+        }
+        Collections.sort(learned, (a, b) -> {
+            int cmp = Integer.compare(b.count, a.count);
+            if (cmp != 0) {
+                return cmp;
+            }
+            return Long.compare(b.timestamp, a.timestamp);
+        });
+        return learned;
+    }
+
+    public static void deleteLearnedWord(Context context, String word) {
+        if (word == null || word.isEmpty()) {
+            return;
+        }
+        String norm = word.toLowerCase(Locale.US);
+        List<LearnedWord> entries = loadAllPersonalDictEntries(context);
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            if (entries.get(i).word.toLowerCase(Locale.US).equals(norm)) {
+                entries.remove(i);
+            }
+        }
+        savePersonalDictEntries(context, entries);
+    }
+
+    public static void clearPersonalDictionary(Context context) {
+        getPrefs(context).edit().putString(KEY_PERSONAL_DICT, "[]").commit();
+    }
+
+    private static List<LearnedWord> loadAllPersonalDictEntries(Context context) {
+        String json = getPrefs(context).getString(KEY_PERSONAL_DICT, "[]");
+        List<LearnedWord> list = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject obj = array.optJSONObject(i);
+                if (obj == null) {
+                    continue;
+                }
+                String word = obj.optString("w", "");
+                int count = obj.optInt("c", 0);
+                if (word.isEmpty() || count <= 0) {
+                    continue;
+                }
+                String roman = obj.optString("r", "");
+                long ts = obj.optLong("t", 0L);
+                list.add(new LearnedWord(word, roman, count, ts));
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
+    }
+
+    private static void savePersonalDictEntries(Context context, List<LearnedWord> entries) {
+        JSONArray array = new JSONArray();
+        try {
+            for (LearnedWord item : entries) {
+                JSONObject obj = new JSONObject();
+                obj.put("w", item.word);
+                if (!item.romanKey.isEmpty()) {
+                    obj.put("r", item.romanKey);
+                }
+                obj.put("c", item.count);
+                obj.put("t", item.timestamp);
+                array.put(obj);
+            }
+        } catch (Exception ignored) {
+        }
+        getPrefs(context).edit().putString(KEY_PERSONAL_DICT, array.toString()).apply();
     }
 
     private static int clamp(int value, int min, int max) {

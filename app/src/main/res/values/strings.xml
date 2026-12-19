@@ -39,6 +39,8 @@
     <string name="setting_haptic_desc">প্রতিটি কী চাপলে হালকা ভাইব্রেশন অনুভূত হবে</string>
     <string name="setting_number_row_title">সংখ্যার লাইন দেখাও</string>
     <string name="setting_number_row_desc">বন্ধ থাকলে q-p কী ধরে রেখে বা ?123 নামপ্যাডে সংখ্যা লিখুন</string>
+    <string name="setting_one_hand_title">এক হাতে টাইপ</string>
+    <string name="setting_one_hand_desc">চালু করলে কীবোর্ড ৮০% প্রস্থে এক পাশে চলে যাবে (Enter ধরে রেখেও চালু/বন্ধ করা যায়)</string>
     <string name="setting_height_title">কীবোর্ডের উচ্চতা</string>
     <string name="setting_key_size_title">কী-এর আকার</string>
     <string name="setting_bottom_padding_title">নিচের ফাঁকা জায়গা (প্যাডিং)</string>
@@ -82,7 +84,7 @@
     <string name="privacy_badge">🔒 প্রাইভেসি</string>
     <string name="privacy_title">প্রাইভেসি ও নিরাপত্তা</string>
     <string name="privacy_statement">এই কিবোর্ড তোমার টাইপ করা লেখা সংগ্রহ করে না, কোথাও পাঠায় না। সব ডেটা তোমার ফোনেই থাকে।</string>
-    <string name="privacy_offline_note">আপডেট চেক ছাড়া পুরো অ্যাপটি সম্পূর্ণ অফলাইনে কাজ করে। কোনো SMS, Contacts, Location, Camera, Microphone বা Storage অনুমতি নেওয়া হয় না।</string>
+    <string name="privacy_offline_note">আপডেট চেক ছাড়া পুরো অ্যাপটি অফলাইনে কাজ করে। মাইক্রোফোন অনুমতি কেবল ভয়েস টাইপিং (🎤) বাটনে ট্যাপ করলেই চাওয়া হয়। কোনো SMS, Contacts, Location, Camera বা Storage অনুমতি নেওয়া হয় না।</string>
 
     <string name="install_help_badge">সহায়তা</string>
     <string name="install_help_title">ইনস্টল ও চালু করার নিয়ম</string>
@@ -147,4 +149,39 @@
     <string name="cd_bengali_vowels">স্বরচিহ্ন ও বর্ণ প্যানেল</string>
     <string name="cd_suggestion">শব্দ পরামর্শ</string>
     <string name="cd_theme_back">পিছনে যান</string>
+
+    <string name="voice_listening">শুনছি... বলো</string>
+    <string name="voice_error_retry">বুঝতে পারিনি, আবার বলো</string>
+    <string name="voice_retry">আবার বলো</string>
+    <string name="voice_unavailable">এই ডিভাইসে ভয়েস রিকগনিশন পাওয়া যায়নি</string>
+    <string name="voice_lang_badge_bn">বাংলা</string>
+    <string name="voice_lang_badge_en">EN</string>
+    <string name="voice_lang_switched_bn">ভয়েস ভাষা: বাংলা</string>
+    <string name="voice_lang_switched_en">ভয়েস ভাষা: English</string>
+    <string name="voice_permission_title">মাইক্রোফোন অনুমতি প্রয়োজন</string>
+    <string name="voice_permission_message">ভয়েস টাইপিং ব্যবহার করে কথা বলে বাংলা বা ইংরেজি লেখার জন্য মাইক্রোফোন অনুমতি প্রয়োজন। আপনার কথা কোথাও সংরক্ষণ করা হয় না।</string>
+    <string name="voice_permission_allow">অনুমতি দিন</string>
+    <string name="voice_permission_cancel">বাতিল</string>
+    <string name="voice_permission_granted_hint">মাইক্রোফোন চালু হয়েছে — আবার 🎤 ট্যাপ করুন</string>
+    <string name="voice_permission_denied_hint">মাইক্রোফোন অনুমতি ছাড়া ভয়েস টাইপিং কাজ করবে না</string>
+    <string name="cd_voice_mic">ভয়েস টাইপিং (ভাষা বদলাতে ধরে রাখুন)</string>
+    <string name="cd_voice_cancel">ভয়েস টাইপিং বন্ধ করুন</string>
+    <string name="cd_voice_language">ভয়েস ভাষা পরিবর্তন করুন</string>
+
+    <string name="my_words_title">আমার শব্দ</string>
+    <string name="my_words_desc">যেসব শব্দ আপনি ৩ বা তার বেশি বার টাইপ করে স্পেস চাপেন সেগুলো এখানে জমা থাকে এবং সাজেশনে আগে দেখায়। পাসওয়ার্ড ফিল্ডে কোনো শব্দ শেখা হয় না।</string>
+    <string name="my_words_empty">এখনো কোনো শেখা শব্দ নেই। কোনো শব্দ ৩+ বার টাইপ করে স্পেস চাপলে এখানে দেখা যাবে।</string>
+    <string name="my_words_count_format">%1$d বার</string>
+    <string name="my_words_clear_all">সব মুছে ফেলো</string>
+    <string name="my_words_delete_title">শব্দ মুছবেন?</string>
+    <string name="my_words_delete_msg">\"%1$s\" শব্দটি আমার শব্দ তালিকা থেকে মুছে ফেলা হবে।</string>
+    <string name="my_words_clear_confirm_title">সব শব্দ মুছবেন?</string>
+    <string name="my_words_clear_confirm_msg">সব শেখা শব্দ স্থায়ীভাবে মুছে ফেলা হবে।</string>
+    <string name="my_words_deleted_toast">শব্দ মুছে ফেলা হয়েছে</string>
+    <string name="my_words_cleared_toast">সব শব্দ মুছে ফেলা হয়েছে</string>
+
+    <string name="one_hand_on_toast">এক হাতে টাইপ চালু হয়েছে</string>
+    <string name="one_hand_off_toast">এক হাতে টাইপ বন্ধ হয়েছে</string>
+    <string name="cd_one_hand_switch_side">কীবোর্ড অন্য পাশে নিন</string>
+    <string name="cd_one_hand_exit">পূর্ণ প্রস্থে ফিরে যান</string>
 </resources>

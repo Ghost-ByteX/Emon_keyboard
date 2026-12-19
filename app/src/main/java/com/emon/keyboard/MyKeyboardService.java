@@ -1,18 +1,25 @@
 package com.emon.keyboard;
 
+import android.Manifest;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -27,6 +34,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -55,6 +63,8 @@ public class MyKeyboardService extends InputMethodService {
     private static final long COMMA_SETTINGS_LONG_PRESS_MS = 500L;
     private static final long DIGIT_LONG_PRESS_MS = 400L;
     private static final long SYMBOLS_LONG_PRESS_MS = 400L;
+    private static final long VOICE_LONG_PRESS_MS = 450L;
+    private static final long ENTER_ONE_HAND_LONG_PRESS_MS = 500L;
 
     private Mode currentMode = Mode.EN;
     private boolean isShifted = false;
@@ -64,9 +74,13 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isNumpadPanel = false;
     private boolean isEmojiPanel = false;
     private boolean isClipboardPanel = false;
+    private boolean isVoicePanel = false;
+    private boolean isPasswordField = false;
 
     private boolean hapticEnabled = true;
     private boolean showNumberRow = KeyboardPrefs.DEFAULT_SHOW_NUMBER_ROW;
+    private boolean oneHandEnabled = false;
+    private String oneHandSide = KeyboardPrefs.ONE_HAND_SIDE_RIGHT;
     private int heightPercent = KeyboardPrefs.DEFAULT_HEIGHT_PERCENT;
     private int keySizePercent = KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT;
     private int bottomPaddingDp = KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP;
@@ -83,14 +97,26 @@ public class MyKeyboardService extends InputMethodService {
     private long backspaceDownTimeMs = 0L;
     private boolean commaLongPressTriggered = false;
     private boolean symbolsLongPressTriggered = false;
+    private boolean micLongPressTriggered = false;
+    private boolean enterLongPressTriggered = false;
     private boolean keyLongPressTriggered = false;
     private Runnable pendingKeyLongPress;
+
+    private SpeechRecognizer speechRecognizer;
+    private VoiceOverlayView voiceOverlayView;
 
     private ClipboardManager clipboardManager;
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener =
             this::captureCurrentClipboardItem;
 
     private KeyboardBackgroundContainer rootFrame;
+    private LinearLayout oneHandRow;
+    private LinearLayout oneHandLeftRail;
+    private LinearLayout oneHandRightRail;
+    private TextView btnLeftSwitchSide;
+    private TextView btnLeftExit;
+    private TextView btnRightSwitchSide;
+    private TextView btnRightExit;
     private LinearLayout rootContainer;
     private LinearLayout toolbarLayout;
     private View toolbarDividerView;
@@ -106,6 +132,7 @@ public class MyKeyboardService extends InputMethodService {
     private TextView chipBangla;
     private TextView chipAvro;
     private TextView btnClipboardToggle;
+    private TextView btnMicToggle;
     private TextView btnSymbolsToggle;
 
     private final TextView[] suggestionViews = new TextView[3];
@@ -133,9 +160,12 @@ public class MyKeyboardService extends InputMethodService {
                 } else if (KeyboardPrefs.KEY_HEIGHT_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_SIZE_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_BOTTOM_PADDING_DP.equals(key)
-                        || KeyboardPrefs.KEY_SHOW_NUMBER_ROW.equals(key)) {
+                        || KeyboardPrefs.KEY_SHOW_NUMBER_ROW.equals(key)
+                        || KeyboardPrefs.KEY_ONE_HAND_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_ONE_HAND_SIDE.equals(key)) {
                     repeatHandler.post(() -> {
                         loadSizePrefs();
+                        applyOneHandLayout();
                         applyRootBottomPadding();
                         if (rootContainer != null) {
                             rebuildKeyboardBody();
@@ -190,6 +220,28 @@ public class MyKeyboardService extends InputMethodService {
         }
     };
 
+    private final Runnable micLongPressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            micLongPressTriggered = true;
+            if (rootContainer != null) {
+                performTapHaptic(rootContainer);
+            }
+            toggleVoiceLanguage();
+        }
+    };
+
+    private final Runnable enterLongPressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            enterLongPressTriggered = true;
+            if (rootContainer != null) {
+                performTapHaptic(rootContainer);
+            }
+            toggleOneHandMode();
+        }
+    };
+
     private void cancelPendingKeyLongPress() {
         if (pendingKeyLongPress != null) {
             repeatHandler.removeCallbacks(pendingKeyLongPress);
@@ -233,7 +285,10 @@ public class MyKeyboardService extends InputMethodService {
         }
         repeatHandler.removeCallbacks(commaLongPressRunnable);
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
+        repeatHandler.removeCallbacks(micLongPressRunnable);
+        repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
+        destroySpeechRecognizer();
         if (numpadPanelView != null) {
             numpadPanelView.cancelPendingLongPress();
         }
@@ -244,6 +299,8 @@ public class MyKeyboardService extends InputMethodService {
 
     private void loadSizePrefs() {
         showNumberRow = KeyboardPrefs.isShowNumberRow(this);
+        oneHandEnabled = KeyboardPrefs.isOneHandEnabled(this);
+        oneHandSide = KeyboardPrefs.getOneHandSide(this);
         heightPercent = KeyboardPrefs.getHeightPercent(this);
         keySizePercent = KeyboardPrefs.getKeySizePercent(this);
         bottomPaddingDp = KeyboardPrefs.getBottomPaddingDp(this);
@@ -332,6 +389,10 @@ public class MyKeyboardService extends InputMethodService {
         if (numpadPanelView != null) {
             numpadPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
         }
+        if (voiceOverlayView != null) {
+            voiceOverlayView.applyThemeStyle(activeTheme, cornerRadiusDp, keyOpacityPercent, hasPhotoBg);
+        }
+        applyOneHandThemeColors();
 
         updateToolbarState();
         rebuildKeyboardBody();
@@ -345,6 +406,7 @@ public class MyKeyboardService extends InputMethodService {
     @Override
     public View onCreateInputView() {
         loadThemePrefs();
+        loadSizePrefs();
 
         rootFrame = new KeyboardBackgroundContainer(this);
         rootFrame.setBackgroundColor(activeTheme.bgColor);
@@ -353,10 +415,28 @@ public class MyKeyboardService extends InputMethodService {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
+        oneHandRow = new LinearLayout(this);
+        oneHandRow.setOrientation(LinearLayout.HORIZONTAL);
+        oneHandRow.setBaselineAligned(false);
+        oneHandRow.setBackgroundColor(Color.TRANSPARENT);
+        rootFrame.setContentView(oneHandRow);
+
+        oneHandLeftRail = buildOneHandSideRail(true);
+        oneHandRow.addView(oneHandLeftRail, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 0.20f
+        ));
+
         rootContainer = new LinearLayout(this);
         rootContainer.setOrientation(LinearLayout.VERTICAL);
         rootContainer.setBackgroundColor(Color.TRANSPARENT);
-        rootFrame.setContentView(rootContainer);
+        oneHandRow.addView(rootContainer, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        oneHandRightRail = buildOneHandSideRail(false);
+        oneHandRow.addView(oneHandRightRail, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 0.20f
+        ));
 
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame, (v, insets) -> {
             lastNavBarBottomInsetPx = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
@@ -497,14 +577,156 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
+        voiceOverlayView = new VoiceOverlayView(this, new VoiceOverlayView.Listener() {
+            @Override
+            public void onCancelRequested() {
+                closeVoicePanel();
+            }
+
+            @Override
+            public void onRetryRequested() {
+                startVoiceRecognition();
+            }
+
+            @Override
+            public void onToggleLanguageRequested() {
+                toggleVoiceLanguage();
+            }
+        });
+        voiceOverlayView.setVisibility(View.GONE);
+        rootContainer.addView(voiceOverlayView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                computePanelHeightPx()
+        ));
+
+        applyOneHandLayout();
         applyRootBottomPadding();
         applyThemeToAllViews();
         refreshSuggestions();
         return rootFrame;
     }
 
+    private LinearLayout buildOneHandSideRail(boolean isLeftRail) {
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.CENTER);
+        rail.setPadding(dp(4), dp(8), dp(4), dp(8));
+        rail.setVisibility(View.GONE);
+
+        TextView btnSwitch = new TextView(this);
+        btnSwitch.setTag(isLeftRail ? "one_hand_switch_left" : "one_hand_switch_right");
+        btnSwitch.setText(isLeftRail ? "◀" : "▶");
+        btnSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        btnSwitch.setTypeface(Typeface.DEFAULT_BOLD);
+        btnSwitch.setGravity(Gravity.CENTER);
+        btnSwitch.setMinWidth(dp(48));
+        btnSwitch.setMinHeight(dp(48));
+        btnSwitch.setContentDescription(getString(R.string.cd_one_hand_switch_side));
+        btnSwitch.setOnClickListener(v -> {
+            performTapHaptic(v);
+            KeyboardPrefs.toggleOneHandSide(this);
+            oneHandSide = KeyboardPrefs.getOneHandSide(this);
+            applyOneHandLayout();
+        });
+        LinearLayout.LayoutParams switchLp = new LinearLayout.LayoutParams(dp(48), dp(52));
+        switchLp.setMargins(0, 0, 0, dp(12));
+        rail.addView(btnSwitch, switchLp);
+
+        TextView btnExit = new TextView(this);
+        btnExit.setTag(isLeftRail ? "one_hand_exit_left" : "one_hand_exit_right");
+        btnExit.setText("⤢");
+        btnExit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        btnExit.setTypeface(Typeface.DEFAULT_BOLD);
+        btnExit.setGravity(Gravity.CENTER);
+        btnExit.setMinWidth(dp(48));
+        btnExit.setMinHeight(dp(48));
+        btnExit.setContentDescription(getString(R.string.cd_one_hand_exit));
+        btnExit.setOnClickListener(v -> {
+            performTapHaptic(v);
+            setOneHandModeEnabled(false, true);
+        });
+        rail.addView(btnExit, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        if (isLeftRail) {
+            btnLeftSwitchSide = btnSwitch;
+            btnLeftExit = btnExit;
+        } else {
+            btnRightSwitchSide = btnSwitch;
+            btnRightExit = btnExit;
+        }
+        return rail;
+    }
+
+    private void applyOneHandLayout() {
+        if (rootContainer == null || oneHandLeftRail == null || oneHandRightRail == null) {
+            return;
+        }
+        LinearLayout.LayoutParams contentLp = (LinearLayout.LayoutParams) rootContainer.getLayoutParams();
+        if (oneHandEnabled) {
+            boolean dockRight = !KeyboardPrefs.ONE_HAND_SIDE_LEFT.equals(oneHandSide);
+            oneHandLeftRail.setVisibility(dockRight ? View.VISIBLE : View.GONE);
+            oneHandRightRail.setVisibility(dockRight ? View.GONE : View.VISIBLE);
+            if (contentLp != null) {
+                contentLp.weight = 0.80f;
+                contentLp.width = 0;
+                rootContainer.setLayoutParams(contentLp);
+            }
+        } else {
+            oneHandLeftRail.setVisibility(View.GONE);
+            oneHandRightRail.setVisibility(View.GONE);
+            if (contentLp != null) {
+                contentLp.weight = 1f;
+                contentLp.width = 0;
+                rootContainer.setLayoutParams(contentLp);
+            }
+        }
+        applyOneHandThemeColors();
+    }
+
+    private void applyOneHandThemeColors() {
+        int railBg = hasPhotoBg
+                ? KeyboardTheme.applyOpacity(activeTheme.stripBgColor, 55)
+                : activeTheme.stripBgColor;
+        int radius = dp(Math.min(18, Math.max(cornerRadiusDp, 10)));
+        if (oneHandLeftRail != null) {
+            oneHandLeftRail.setBackgroundColor(railBg);
+        }
+        if (oneHandRightRail != null) {
+            oneHandRightRail.setBackgroundColor(railBg);
+        }
+        TextView[] buttons = {btnLeftSwitchSide, btnLeftExit, btnRightSwitchSide, btnRightExit};
+        for (TextView btn : buttons) {
+            if (btn != null) {
+                btn.setBackground(createKeyDrawable(
+                        activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, radius
+                ));
+                btn.setTextColor(activeTheme.keyTextColor);
+            }
+        }
+    }
+
+    private void toggleOneHandMode() {
+        setOneHandModeEnabled(!oneHandEnabled, true);
+    }
+
+    private void setOneHandModeEnabled(boolean enabled, boolean showToast) {
+        oneHandEnabled = enabled;
+        KeyboardPrefs.setOneHandEnabled(this, enabled);
+        applyOneHandLayout();
+        if (showToast) {
+            Toast.makeText(
+                    this,
+                    enabled ? R.string.one_hand_on_toast : R.string.one_hand_off_toast,
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
+
     private void applyRootBottomPadding() {
-        if (rootContainer != null) {
+        if (oneHandRow != null) {
+            int customBottomPx = dp(bottomPaddingDp);
+            oneHandRow.setPadding(0, 0, 0, Math.max(lastNavBarBottomInsetPx, dp(2)) + customBottomPx);
+        } else if (rootContainer != null) {
             int customBottomPx = dp(bottomPaddingDp);
             rootContainer.setPadding(0, 0, 0, Math.max(lastNavBarBottomInsetPx, dp(2)) + customBottomPx);
         }
@@ -530,11 +752,19 @@ public class MyKeyboardService extends InputMethodService {
                 clipboardPanelView.setLayoutParams(lp);
             }
         }
+        if (voiceOverlayView != null) {
+            ViewGroup.LayoutParams lp = voiceOverlayView.getLayoutParams();
+            if (lp != null) {
+                lp.height = panelH;
+                voiceOverlayView.setLayoutParams(lp);
+            }
+        }
     }
 
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        isPasswordField = KeyboardPrefs.isPasswordEditorInfo(info);
         hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
         loadThemePrefs();
         loadSizePrefs();
@@ -542,6 +772,7 @@ public class MyKeyboardService extends InputMethodService {
         clearAvroBufferWithoutCommit();
         lastSpaceTapTimeMs = 0L;
         if (rootContainer != null) {
+            applyOneHandLayout();
             applyRootBottomPadding();
             applyPanelHeights();
             updateAutoCapitalization(false);
@@ -555,7 +786,10 @@ public class MyKeyboardService extends InputMethodService {
         super.onFinishInputView(finishingInput);
         repeatHandler.removeCallbacks(commaLongPressRunnable);
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
+        repeatHandler.removeCallbacks(micLongPressRunnable);
+        repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
+        closeVoicePanelInternal();
         if (numpadPanelView != null) {
             numpadPanelView.cancelPendingLongPress();
         }
@@ -648,24 +882,26 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     /**
-     * Exact top toolbar row: [EN] [বাংলা] [Avro] [📋] [?123]
+     * Top toolbar row: [EN] [বাংলা] [Avro] [📋] [🎤] [?123]
      */
     private void buildTopToolbar() {
         toolbarLayout = new LinearLayout(this);
         toolbarLayout.setOrientation(LinearLayout.HORIZONTAL);
         toolbarLayout.setGravity(Gravity.CENTER_VERTICAL);
         toolbarLayout.setBackgroundColor(activeTheme.stripBgColor);
-        toolbarLayout.setPadding(dp(6), dp(5), dp(6), dp(5));
+        toolbarLayout.setPadding(dp(4), dp(5), dp(4), dp(5));
 
-        chipEn = createToolbarChip("EN", 1f, () -> switchToMode(Mode.EN));
-        chipBangla = createToolbarChip("বাংলা", 1.15f, () -> switchToMode(Mode.BANGLA));
-        chipAvro = createToolbarChip("Avro", 1.05f, () -> switchToMode(Mode.AVRO));
+        chipEn = createToolbarChip("EN", 0.92f, () -> switchToMode(Mode.EN));
+        chipBangla = createToolbarChip("বাংলা", 1.12f, () -> switchToMode(Mode.BANGLA));
+        chipAvro = createToolbarChip("Avro", 1.0f, () -> switchToMode(Mode.AVRO));
 
-        btnClipboardToggle = createToolbarChip("📋", 0.85f, () -> {
+        btnClipboardToggle = createToolbarChip("📋", 0.78f, () -> {
             commitPendingAvro();
+            closeVoicePanelInternal();
             captureCurrentClipboardItem();
             isEmojiPanel = false;
             isSymbolsPanel = false;
+            isNumpadPanel = false;
             isClipboardPanel = !isClipboardPanel;
             updateToolbarState();
             rebuildKeyboardBody();
@@ -673,7 +909,35 @@ public class MyKeyboardService extends InputMethodService {
         });
         btnClipboardToggle.setContentDescription(getString(R.string.cd_clipboard));
 
-        btnSymbolsToggle = createToolbarChip("?123", 1.0f, () -> {});
+        btnMicToggle = createToolbarChip("🎤", 0.78f, () -> {});
+        btnMicToggle.setTag("toolbar_voice_mic_button");
+        btnMicToggle.setContentDescription(getString(R.string.cd_voice_mic));
+        btnMicToggle.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    micLongPressTriggered = false;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    repeatHandler.removeCallbacks(micLongPressRunnable);
+                    repeatHandler.postDelayed(micLongPressRunnable, VOICE_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    repeatHandler.removeCallbacks(micLongPressRunnable);
+                    animateKeyUp(v);
+                    if (!micLongPressTriggered) {
+                        onMicButtonTapped();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    repeatHandler.removeCallbacks(micLongPressRunnable);
+                    animateKeyUp(v);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        btnSymbolsToggle = createToolbarChip("?123", 0.95f, () -> {});
         btnSymbolsToggle.setContentDescription(getString(R.string.cd_symbols));
         btnSymbolsToggle.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
@@ -689,6 +953,7 @@ public class MyKeyboardService extends InputMethodService {
                     animateKeyUp(v);
                     if (!symbolsLongPressTriggered) {
                         commitPendingAvro();
+                        closeVoicePanelInternal();
                         isEmojiPanel = false;
                         isClipboardPanel = false;
                         if (isNumpadPanel || isSymbolsPanel) {
@@ -717,6 +982,7 @@ public class MyKeyboardService extends InputMethodService {
         toolbarLayout.addView(chipBangla);
         toolbarLayout.addView(chipAvro);
         toolbarLayout.addView(btnClipboardToggle);
+        toolbarLayout.addView(btnMicToggle);
         toolbarLayout.addView(btnSymbolsToggle);
 
         rootContainer.addView(toolbarLayout, new LinearLayout.LayoutParams(
@@ -842,6 +1108,17 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void refreshSuggestions() {
+        if (isPasswordField) {
+            for (int i = 0; i < 3; i++) {
+                currentSuggestions[i] = "";
+                if (suggestionViews[i] != null) {
+                    suggestionViews[i].setText("");
+                    suggestionViews[i].setEnabled(false);
+                }
+            }
+            return;
+        }
+
         InputConnection ic = getCurrentInputConnection();
         String currentWord = "";
         String previousWord = "";
@@ -861,7 +1138,8 @@ public class MyKeyboardService extends InputMethodService {
             }
         }
 
-        String[] next = SuggestionEngine.getSuggestions(currentMode, currentWord, previousWord);
+        List<KeyboardPrefs.LearnedWord> learnedWords = KeyboardPrefs.getLearnedWords(this);
+        String[] next = SuggestionEngine.getSuggestions(currentMode, currentWord, previousWord, learnedWords);
         for (int i = 0; i < 3; i++) {
             String text = (next != null && i < next.length && next[i] != null) ? next[i] : "";
             currentSuggestions[i] = text;
@@ -909,11 +1187,12 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void updateToolbarState() {
-        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel;
+        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel || isVoicePanel;
         styleToolbarChip(chipEn, currentMode == Mode.EN && !anyOverlay, true);
         styleToolbarChip(chipBangla, currentMode == Mode.BANGLA && !anyOverlay, true);
         styleToolbarChip(chipAvro, currentMode == Mode.AVRO && !anyOverlay, true);
         styleToolbarChip(btnClipboardToggle, isClipboardPanel, false);
+        styleToolbarChip(btnMicToggle, isVoicePanel, false);
 
         boolean symOrNumpad = isSymbolsPanel || isNumpadPanel;
         if (btnSymbolsToggle != null) {
@@ -921,7 +1200,8 @@ public class MyKeyboardService extends InputMethodService {
             styleToolbarChip(btnSymbolsToggle, symOrNumpad, false);
         }
 
-        boolean showSuggestions = !isEmojiPanel && !isClipboardPanel && !isNumpadPanel;
+        boolean showSuggestions = !isPasswordField && !isEmojiPanel && !isClipboardPanel
+                && !isNumpadPanel && !isVoicePanel;
         if (suggestionBar != null) {
             suggestionBar.setVisibility(showSuggestions ? View.VISIBLE : View.GONE);
         }
@@ -950,6 +1230,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void openNumpadPanel() {
         commitPendingAvro();
+        closeVoicePanelInternal();
         isEmojiPanel = false;
         isClipboardPanel = false;
         isSymbolsPanel = false;
@@ -961,6 +1242,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void switchToMode(Mode newMode) {
         commitPendingAvro();
+        closeVoicePanelInternal();
         currentMode = newMode;
         isShifted = false;
         isCapsLocked = false;
@@ -975,6 +1257,183 @@ public class MyKeyboardService extends InputMethodService {
         refreshSuggestions();
     }
 
+    // ---- Voice Typing (SpeechRecognizer) ----
+
+    private boolean hasRecordAudioPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return true;
+        }
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void launchVoicePermissionPrompt() {
+        try {
+            Intent intent = new Intent(this, VoicePermissionActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+            Toast.makeText(this, R.string.voice_permission_message, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void onMicButtonTapped() {
+        if (isVoicePanel) {
+            closeVoicePanel();
+            return;
+        }
+        if (!hasRecordAudioPermission()) {
+            launchVoicePermissionPrompt();
+            return;
+        }
+        commitPendingAvro();
+        isEmojiPanel = false;
+        isClipboardPanel = false;
+        isNumpadPanel = false;
+        isSymbolsPanel = false;
+        isVoicePanel = true;
+        updateToolbarState();
+        rebuildKeyboardBody();
+        startVoiceRecognition();
+    }
+
+    private void toggleVoiceLanguage() {
+        String nextLang = KeyboardPrefs.toggleVoiceLanguage(this);
+        boolean isBn = KeyboardPrefs.VOICE_LANG_BN.equals(nextLang);
+        Toast.makeText(
+                this,
+                isBn ? R.string.voice_lang_switched_bn : R.string.voice_lang_switched_en,
+                Toast.LENGTH_SHORT
+        ).show();
+        if (voiceOverlayView != null) {
+            voiceOverlayView.setLanguageLabel(nextLang);
+        }
+        if (isVoicePanel) {
+            startVoiceRecognition();
+        }
+    }
+
+    private void startVoiceRecognition() {
+        repeatHandler.post(() -> {
+            if (!isVoicePanel || voiceOverlayView == null) {
+                return;
+            }
+            String lang = KeyboardPrefs.getVoiceLanguage(this);
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                voiceOverlayView.showError(getString(R.string.voice_unavailable));
+                return;
+            }
+            destroySpeechRecognizer();
+            voiceOverlayView.showListening(lang);
+
+            try {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                    @Override
+                    public void onReadyForSpeech(Bundle params) {
+                    }
+
+                    @Override
+                    public void onBeginningOfSpeech() {
+                    }
+
+                    @Override
+                    public void onRmsChanged(float rmsdB) {
+                    }
+
+                    @Override
+                    public void onBufferReceived(byte[] buffer) {
+                    }
+
+                    @Override
+                    public void onEndOfSpeech() {
+                    }
+
+                    @Override
+                    public void onError(int error) {
+                        if (isVoicePanel && voiceOverlayView != null) {
+                            voiceOverlayView.showError(getString(R.string.voice_error_retry));
+                        }
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        if (!isVoicePanel) {
+                            return;
+                        }
+                        ArrayList<String> matches = results != null
+                                ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        if (matches != null && !matches.isEmpty() && matches.get(0) != null
+                                && !matches.get(0).trim().isEmpty()) {
+                            String spoken = matches.get(0).trim();
+                            commitPendingAvro();
+                            commitDirectText(spoken + " ");
+                            closeVoicePanel();
+                        } else if (voiceOverlayView != null) {
+                            voiceOverlayView.showError(getString(R.string.voice_error_retry));
+                        }
+                    }
+
+                    @Override
+                    public void onPartialResults(Bundle partialResults) {
+                        if (!isVoicePanel || voiceOverlayView == null || partialResults == null) {
+                            return;
+                        }
+                        ArrayList<String> partials = partialResults
+                                .getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (partials != null && !partials.isEmpty() && partials.get(0) != null) {
+                            voiceOverlayView.updatePartialText(partials.get(0));
+                        }
+                    }
+
+                    @Override
+                    public void onEvent(int eventType, Bundle params) {
+                    }
+                });
+
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+                speechRecognizer.startListening(intent);
+            } catch (Exception e) {
+                destroySpeechRecognizer();
+                if (voiceOverlayView != null) {
+                    voiceOverlayView.showError(getString(R.string.voice_error_retry));
+                }
+            }
+        });
+    }
+
+    private void closeVoicePanel() {
+        closeVoicePanelInternal();
+        updateToolbarState();
+        rebuildKeyboardBody();
+        refreshSuggestions();
+    }
+
+    private void closeVoicePanelInternal() {
+        isVoicePanel = false;
+        destroySpeechRecognizer();
+        if (voiceOverlayView != null) {
+            voiceOverlayView.stopPulseAnimation();
+            voiceOverlayView.setVisibility(View.GONE);
+        }
+    }
+
+    private void destroySpeechRecognizer() {
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.cancel();
+                speechRecognizer.destroy();
+            } catch (Exception ignored) {
+            }
+            speechRecognizer = null;
+        }
+    }
+
     private void rebuildKeyboardBody() {
         if (keysContainer == null || emojiPanelView == null
                 || clipboardPanelView == null || numpadPanelView == null) {
@@ -984,6 +1443,21 @@ public class MyKeyboardService extends InputMethodService {
         cancelPendingKeyLongPress();
         numpadPanelView.cancelPendingLongPress();
         dismissKeyPopup();
+
+        if (isVoicePanel && voiceOverlayView != null) {
+            keysContainer.setVisibility(View.GONE);
+            emojiPanelView.setVisibility(View.GONE);
+            clipboardPanelView.setVisibility(View.GONE);
+            numpadPanelView.setVisibility(View.GONE);
+            voiceOverlayView.setVisibility(View.VISIBLE);
+            applyPanelHeights();
+            return;
+        }
+
+        if (voiceOverlayView != null) {
+            voiceOverlayView.stopPulseAnimation();
+            voiceOverlayView.setVisibility(View.GONE);
+        }
 
         if (isClipboardPanel) {
             keysContainer.setVisibility(View.GONE);
@@ -1511,14 +1985,38 @@ public class MyKeyboardService extends InputMethodService {
         row.addView(createPunctuationKey("?", hPx, 0.85f));
         row.addView(createPunctuationKey("!", hPx, 0.85f));
 
-        // 8. Enter key
+        // 8. Enter key (long press toggles One-Hand Mode quickly)
         TextView enterBtn = createKeyButtonPx("↵", hPx, scaledTextSp(19),
                 activeTheme.accentColor, activeTheme.accentPressedColor, activeTheme.accentTextColor);
+        enterBtn.setTag("enter_key_button");
         enterBtn.setContentDescription(getString(R.string.cd_enter));
         LinearLayout.LayoutParams enterLp = new LinearLayout.LayoutParams(0, hPx, 1.45f);
         enterLp.setMargins(dp(2), 0, dp(2), 0);
         enterBtn.setLayoutParams(enterLp);
-        attachActionKeyTouch(enterBtn, this::onEnterPressed);
+        enterBtn.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    enterLongPressTriggered = false;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    repeatHandler.removeCallbacks(enterLongPressRunnable);
+                    repeatHandler.postDelayed(enterLongPressRunnable, ENTER_ONE_HAND_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    repeatHandler.removeCallbacks(enterLongPressRunnable);
+                    animateKeyUp(v);
+                    if (!enterLongPressTriggered) {
+                        onEnterPressed();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    repeatHandler.removeCallbacks(enterLongPressRunnable);
+                    animateKeyUp(v);
+                    return true;
+                default:
+                    return false;
+            }
+        });
         row.addView(enterBtn);
 
         return row;
@@ -1889,6 +2387,18 @@ public class MyKeyboardService extends InputMethodService {
                     refreshSuggestions();
                     return;
                 }
+            }
+        }
+
+        // Learn frequently typed words (only outside password fields)
+        if (!isPasswordField) {
+            if (currentMode == Mode.AVRO && avroComposingBuffer.length() > 0) {
+                String romanKey = avroComposingBuffer.toString();
+                String bnWord = AvroParser.stripTrailingHasant(AvroParser.parse(romanKey));
+                KeyboardPrefs.recordTypedWord(this, bnWord, romanKey);
+            } else if (ic != null) {
+                String typedWord = extractCurrentWordBeforeCursor(ic);
+                KeyboardPrefs.recordTypedWord(this, typedWord, null);
             }
         }
 
