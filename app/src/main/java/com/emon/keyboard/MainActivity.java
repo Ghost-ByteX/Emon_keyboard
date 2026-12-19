@@ -61,6 +61,8 @@ public class MainActivity extends Activity {
     private TextView tvUpdateStatus;
     private TextView tvUpdateErrorDetail;
     private UpdateChecker.ReleaseInfo latestAvailableUpdate;
+    private TextView tvActiveThemeName;
+    private View viewActiveThemeSwatch;
 
     private int colorBg;
     private int colorCard;
@@ -92,6 +94,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshKeyboardStatus();
+        refreshActiveThemeSummary();
     }
 
     private void initColors() {
@@ -371,6 +374,64 @@ public class MainActivity extends Activity {
         title.setPadding(0, 0, 0, dp(10));
         card.addView(title);
 
+        // Theme section entry
+        LinearLayout themeBox = new LinearLayout(this);
+        themeBox.setOrientation(LinearLayout.VERTICAL);
+        themeBox.setPadding(dp(12), dp(12), dp(12), dp(12));
+        themeBox.setBackground(createRoundedBackground(
+                Color.parseColor("#FF0E1624"),
+                colorCardBorder,
+                dp(12)
+        ));
+
+        LinearLayout themeHeaderRow = new LinearLayout(this);
+        themeHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        viewActiveThemeSwatch = new View(this);
+        LinearLayout.LayoutParams swatchLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        swatchLp.setMargins(0, 0, dp(10), 0);
+        themeHeaderRow.addView(viewActiveThemeSwatch, swatchLp);
+
+        LinearLayout themeLabels = new LinearLayout(this);
+        themeLabels.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvThemeLabel = new TextView(this);
+        tvThemeLabel.setText(R.string.theme_section_title);
+        tvThemeLabel.setTextColor(colorTextPrimary);
+        tvThemeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvThemeLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        themeLabels.addView(tvThemeLabel);
+
+        tvActiveThemeName = new TextView(this);
+        tvActiveThemeName.setTextColor(colorTextSecondary);
+        tvActiveThemeName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        themeLabels.addView(tvActiveThemeName);
+
+        themeHeaderRow.addView(themeLabels, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+        themeBox.addView(themeHeaderRow);
+
+        Button btnOpenThemes = createPrimaryButton(getString(R.string.btn_open_themes));
+        btnOpenThemes.setTag("open_themes_button");
+        btnOpenThemes.setOnClickListener(v -> startActivity(new Intent(this, ThemeSettingsActivity.class)));
+        LinearLayout.LayoutParams themeBtnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        themeBtnLp.setMargins(0, dp(10), 0, 0);
+        themeBox.addView(btnOpenThemes, themeBtnLp);
+
+        LinearLayout.LayoutParams themeBoxLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        themeBoxLp.setMargins(0, 0, 0, dp(14));
+        card.addView(themeBox, themeBoxLp);
+
+        refreshActiveThemeSummary();
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -511,6 +572,23 @@ public class MainActivity extends Activity {
         card.addView(btnWhatsNew);
 
         return card;
+    }
+
+    private void refreshActiveThemeSummary() {
+        KeyboardTheme active = KeyboardPrefs.getActiveTheme(this);
+        boolean hasPhoto = KeyboardBackgroundHelper.hasSavedPhoto(this);
+        if (tvActiveThemeName != null) {
+            tvActiveThemeName.setText(hasPhoto
+                    ? getString(R.string.theme_summary_with_photo, active.displayName)
+                    : active.displayName);
+        }
+        if (viewActiveThemeSwatch != null) {
+            GradientDrawable swatch = new GradientDrawable();
+            swatch.setShape(GradientDrawable.OVAL);
+            swatch.setColor(active.accentColor);
+            swatch.setStroke(dp(2), active.bgColor);
+            viewActiveThemeSwatch.setBackground(swatch);
+        }
     }
 
     private View buildUpdateBanner() {

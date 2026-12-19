@@ -28,6 +28,15 @@ public final class KeyboardPrefs {
     public static final String KEY_RECENT_EMOJIS = "kb_recent_emojis";
     public static final String KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code";
 
+    // Theme & Key Style preferences
+    public static final String KEY_THEME_ID = "kb_theme_id";
+    public static final String KEY_BG_PHOTO_URI = "kb_bg_photo_uri";
+    public static final String KEY_BG_BLUR = "kb_bg_blur";
+    public static final String KEY_BG_DARKNESS = "kb_bg_darkness";
+    public static final String KEY_TRANSPARENCY_PERCENT = "kb_key_transparency_percent";
+    public static final String KEY_CORNER_RADIUS_DP = "kb_key_corner_radius_dp";
+    public static final String KEY_BORDER_ENABLED = "kb_key_border_enabled";
+
     public static final int DEFAULT_HEIGHT_PERCENT = 100;
     public static final int MIN_HEIGHT_PERCENT = 75;
     public static final int MAX_HEIGHT_PERCENT = 135;
@@ -39,6 +48,24 @@ public final class KeyboardPrefs {
     public static final int DEFAULT_BOTTOM_PADDING_DP = 6;
     public static final int MIN_BOTTOM_PADDING_DP = 0;
     public static final int MAX_BOTTOM_PADDING_DP = 40;
+
+    public static final int DEFAULT_BG_BLUR = 0;
+    public static final int MIN_BG_BLUR = 0;
+    public static final int MAX_BG_BLUR = 25;
+
+    public static final int DEFAULT_BG_DARKNESS = 45;
+    public static final int MIN_BG_DARKNESS = 0;
+    public static final int MAX_BG_DARKNESS = 85;
+
+    public static final int DEFAULT_TRANSPARENCY_PERCENT = 0;
+    public static final int MIN_TRANSPARENCY_PERCENT = 0;
+    public static final int MAX_TRANSPARENCY_PERCENT = 75;
+
+    public static final int DEFAULT_CORNER_RADIUS_DP = 8;
+    public static final int MIN_CORNER_RADIUS_DP = 0;
+    public static final int MAX_CORNER_RADIUS_DP = 24;
+
+    public static final boolean DEFAULT_BORDER_ENABLED = true;
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
     public static final int MAX_RECENT_EMOJIS = 32;
@@ -114,6 +141,92 @@ public final class KeyboardPrefs {
 
     public static void setLastSeenVersionCode(Context context, int versionCode) {
         getPrefs(context).edit().putInt(KEY_LAST_SEEN_VERSION_CODE, versionCode).commit();
+    }
+
+    // ---- Theme & Key Style ----
+
+    public static String getThemeId(Context context) {
+        return getPrefs(context).getString(KEY_THEME_ID, KeyboardTheme.ID_DARK_TEAL);
+    }
+
+    public static void setThemeId(Context context, String themeId) {
+        getPrefs(context).edit().putString(KEY_THEME_ID,
+                KeyboardTheme.getById(themeId).id).apply();
+    }
+
+    public static KeyboardTheme getActiveTheme(Context context) {
+        return KeyboardTheme.getById(getThemeId(context));
+    }
+
+    public static String getBgPhotoUri(Context context) {
+        return getPrefs(context).getString(KEY_BG_PHOTO_URI, "");
+    }
+
+    public static void setBgPhotoUri(Context context, String uriOrPath) {
+        getPrefs(context).edit().putString(KEY_BG_PHOTO_URI, uriOrPath != null ? uriOrPath : "").apply();
+    }
+
+    public static int getBgBlur(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_BG_BLUR, DEFAULT_BG_BLUR), MIN_BG_BLUR, MAX_BG_BLUR);
+    }
+
+    public static void setBgBlur(Context context, int blur) {
+        getPrefs(context).edit().putInt(KEY_BG_BLUR, clamp(blur, MIN_BG_BLUR, MAX_BG_BLUR)).apply();
+    }
+
+    public static int getBgDarkness(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_BG_DARKNESS, DEFAULT_BG_DARKNESS),
+                MIN_BG_DARKNESS, MAX_BG_DARKNESS);
+    }
+
+    public static void setBgDarkness(Context context, int darkness) {
+        getPrefs(context).edit().putInt(KEY_BG_DARKNESS,
+                clamp(darkness, MIN_BG_DARKNESS, MAX_BG_DARKNESS)).apply();
+    }
+
+    /**
+     * Transparency percent (0 = solid keys, 75 = very transparent keys).
+     */
+    public static int getKeyTransparencyPercent(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_TRANSPARENCY_PERCENT, DEFAULT_TRANSPARENCY_PERCENT),
+                MIN_TRANSPARENCY_PERCENT, MAX_TRANSPARENCY_PERCENT);
+    }
+
+    public static void setKeyTransparencyPercent(Context context, int transparencyPercent) {
+        getPrefs(context).edit().putInt(KEY_TRANSPARENCY_PERCENT,
+                clamp(transparencyPercent, MIN_TRANSPARENCY_PERCENT, MAX_TRANSPARENCY_PERCENT)).apply();
+    }
+
+    public static int getKeyOpacityPercent(Context context) {
+        return 100 - getKeyTransparencyPercent(context);
+    }
+
+    public static int getKeyCornerRadiusDp(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_CORNER_RADIUS_DP, DEFAULT_CORNER_RADIUS_DP),
+                MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP);
+    }
+
+    public static void setKeyCornerRadiusDp(Context context, int radiusDp) {
+        getPrefs(context).edit().putInt(KEY_CORNER_RADIUS_DP,
+                clamp(radiusDp, MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP)).apply();
+    }
+
+    public static boolean isKeyBorderEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_BORDER_ENABLED, DEFAULT_BORDER_ENABLED);
+    }
+
+    public static void setKeyBorderEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_BORDER_ENABLED, enabled).apply();
+    }
+
+    public static boolean isThemePrefKey(String key) {
+        return KEY_THEME_ID.equals(key)
+                || KEY_BG_PHOTO_URI.equals(key)
+                || KEY_BG_BLUR.equals(key)
+                || KEY_BG_DARKNESS.equals(key)
+                || KEY_TRANSPARENCY_PERCENT.equals(key)
+                || KEY_CORNER_RADIUS_DP.equals(key)
+                || KEY_BORDER_ENABLED.equals(key);
     }
 
     // ---- Clipboard history: separate Pinned (unlimited, forever) & Recent (max 20) ----

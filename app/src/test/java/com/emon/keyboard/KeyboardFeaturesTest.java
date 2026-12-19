@@ -193,4 +193,86 @@ public class KeyboardFeaturesTest {
             assertTrue("Missing Page 2 symbol: " + sym, page2.contains(sym));
         }
     }
+
+    @Test
+    public void themeGalleryContainsAllEightThemesAndLookupFallsBackSafely() {
+        List<KeyboardTheme> themes = KeyboardTheme.allThemes();
+        assertEquals(8, themes.size());
+
+        String[] expectedIds = {
+                KeyboardTheme.ID_DARK_TEAL,
+                KeyboardTheme.ID_AMOLED_BLACK,
+                KeyboardTheme.ID_LIGHT_WHITE,
+                KeyboardTheme.ID_PURPLE_NIGHT,
+                KeyboardTheme.ID_BLUE_OCEAN,
+                KeyboardTheme.ID_PINK_ROSE,
+                KeyboardTheme.ID_GREEN_FOREST,
+                KeyboardTheme.ID_ORANGE_SUNSET
+        };
+        for (String id : expectedIds) {
+            KeyboardTheme found = KeyboardTheme.getById(id);
+            assertEquals(id, found.id);
+        }
+
+        assertEquals(KeyboardTheme.ID_DARK_TEAL, KeyboardTheme.getById("non_existent").id);
+        assertEquals(KeyboardTheme.ID_DARK_TEAL, KeyboardTheme.getById(null).id);
+        assertTrue(KeyboardTheme.LIGHT_WHITE.isLight);
+        assertFalse(KeyboardTheme.AMOLED_BLACK.isLight);
+    }
+
+    @Test
+    public void themeOpacityAndDarknessOverlayWorkCorrectly() {
+        assertEquals(android.graphics.Color.TRANSPARENT,
+                KeyboardTheme.applyOpacity(android.graphics.Color.TRANSPARENT, 50));
+
+        int halfAlpha = KeyboardTheme.applyOpacity(0xFFFFFFFF, 50);
+        assertTrue("Expected alpha near 128, got " + android.graphics.Color.alpha(halfAlpha),
+                Math.abs(android.graphics.Color.alpha(halfAlpha) - 128) <= 1);
+
+        int overlay45 = KeyboardBackgroundHelper.createDarknessOverlayColor(45);
+        assertTrue(android.graphics.Color.alpha(overlay45) > 100);
+        assertEquals(0, android.graphics.Color.red(overlay45));
+    }
+
+    @Test
+    public void themeAndKeyStylePrefsPersistAndClampBounds() {
+        KeyboardPrefs.setThemeId(context, KeyboardTheme.ID_PURPLE_NIGHT);
+        assertEquals(KeyboardTheme.ID_PURPLE_NIGHT, KeyboardPrefs.getThemeId(context));
+        assertEquals(KeyboardTheme.ID_PURPLE_NIGHT, KeyboardPrefs.getActiveTheme(context).id);
+
+        KeyboardPrefs.setBgBlur(context, 18);
+        assertEquals(18, KeyboardPrefs.getBgBlur(context));
+        KeyboardPrefs.setBgBlur(context, 999);
+        assertEquals(KeyboardPrefs.MAX_BG_BLUR, KeyboardPrefs.getBgBlur(context));
+
+        KeyboardPrefs.setBgDarkness(context, 60);
+        assertEquals(60, KeyboardPrefs.getBgDarkness(context));
+        KeyboardPrefs.setBgDarkness(context, 100);
+        assertEquals(KeyboardPrefs.MAX_BG_DARKNESS, KeyboardPrefs.getBgDarkness(context));
+
+        KeyboardPrefs.setKeyTransparencyPercent(context, 30);
+        assertEquals(30, KeyboardPrefs.getKeyTransparencyPercent(context));
+        assertEquals(70, KeyboardPrefs.getKeyOpacityPercent(context));
+        KeyboardPrefs.setKeyTransparencyPercent(context, 95);
+        assertEquals(KeyboardPrefs.MAX_TRANSPARENCY_PERCENT, KeyboardPrefs.getKeyTransparencyPercent(context));
+
+        KeyboardPrefs.setKeyCornerRadiusDp(context, 20);
+        assertEquals(20, KeyboardPrefs.getKeyCornerRadiusDp(context));
+        KeyboardPrefs.setKeyCornerRadiusDp(context, -5);
+        assertEquals(KeyboardPrefs.MIN_CORNER_RADIUS_DP, KeyboardPrefs.getKeyCornerRadiusDp(context));
+
+        KeyboardPrefs.setKeyBorderEnabled(context, false);
+        assertFalse(KeyboardPrefs.isKeyBorderEnabled(context));
+        KeyboardPrefs.setKeyBorderEnabled(context, true);
+        assertTrue(KeyboardPrefs.isKeyBorderEnabled(context));
+
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_THEME_ID));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BG_PHOTO_URI));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BG_BLUR));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BG_DARKNESS));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_TRANSPARENCY_PERCENT));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_CORNER_RADIUS_DP));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BORDER_ENABLED));
+        assertFalse(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_HAPTIC_ENABLED));
+    }
 }

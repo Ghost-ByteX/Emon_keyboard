@@ -54,16 +54,11 @@ public class NumpadPanelView extends LinearLayout {
     private Runnable pendingLongPress;
     private boolean longPressTriggered = false;
 
-    private final int colorBg;
-    private final int colorKeyNormal;
-    private final int colorKeyNormalPressed;
-    private final int colorKeySpecial;
-    private final int colorKeySpecialPressed;
-    private final int colorKeyEnter;
-    private final int colorKeyEnterPressed;
-    private final int colorKeyText;
-    private final int colorKeyHint;
-    private final int colorAccent;
+    private KeyboardTheme theme = KeyboardTheme.DARK_TEAL;
+    private int cornerRadiusDp = KeyboardPrefs.DEFAULT_CORNER_RADIUS_DP;
+    private boolean borderEnabled = KeyboardPrefs.DEFAULT_BORDER_ENABLED;
+    private int keyOpacityPercent = 100;
+    private boolean hasPhotoBg = false;
 
     private Mode currentMode = Mode.EN;
     private int heightPercent = KeyboardPrefs.DEFAULT_HEIGHT_PERCENT;
@@ -73,20 +68,21 @@ public class NumpadPanelView extends LinearLayout {
         super(context);
         this.listener = listener;
         setOrientation(VERTICAL);
-
-        colorBg = ContextCompat.getColor(context, R.color.kb_background);
-        colorKeyNormal = ContextCompat.getColor(context, R.color.kb_key_normal);
-        colorKeyNormalPressed = ContextCompat.getColor(context, R.color.kb_key_normal_pressed);
-        colorKeySpecial = ContextCompat.getColor(context, R.color.kb_key_special);
-        colorKeySpecialPressed = ContextCompat.getColor(context, R.color.kb_key_special_pressed);
-        colorKeyEnter = ContextCompat.getColor(context, R.color.kb_key_enter);
-        colorKeyEnterPressed = ContextCompat.getColor(context, R.color.kb_key_enter_pressed);
-        colorKeyText = ContextCompat.getColor(context, R.color.kb_key_text);
-        colorKeyHint = ContextCompat.getColor(context, R.color.kb_key_hint);
-        colorAccent = ContextCompat.getColor(context, R.color.kb_chip_active);
-
-        setBackgroundColor(colorBg);
+        setBackgroundColor(theme.bgColor);
         setPadding(dp(4), dp(4), dp(4), dp(4));
+    }
+
+    public void applyThemeStyle(KeyboardTheme newTheme, int cornerRadiusDp,
+                                boolean borderEnabled, int keyOpacityPercent, boolean hasPhotoBg) {
+        this.theme = newTheme != null ? newTheme : KeyboardTheme.DARK_TEAL;
+        this.cornerRadiusDp = cornerRadiusDp;
+        this.borderEnabled = borderEnabled;
+        this.keyOpacityPercent = keyOpacityPercent;
+        this.hasPhotoBg = hasPhotoBg;
+        setBackgroundColor(hasPhotoBg ? Color.TRANSPARENT : this.theme.bgColor);
+        if (getChildCount() > 0) {
+            rebuild();
+        }
     }
 
     public void updateModeAndScale(Mode mode, int heightPercent, int keySizePercent) {
@@ -127,7 +123,7 @@ public class NumpadPanelView extends LinearLayout {
         row1.addView(createDigitKey('2', rowHeightPx, digitSp, hintSp));
         row1.addView(createDigitKey('3', rowHeightPx, digitSp, hintSp));
         TextView backspaceBtn = createSimpleKey("⌫", rowHeightPx, symbolSp,
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText, 1f);
+                theme.keySpecialColor, theme.keySpecialPressedColor, theme.keyTextColor, 1f);
         backspaceBtn.setContentDescription(getContext().getString(R.string.cd_backspace));
         listener.onAttachBackspace(backspaceBtn);
         row1.addView(backspaceBtn);
@@ -139,7 +135,7 @@ public class NumpadPanelView extends LinearLayout {
         row2.addView(createDigitKey('5', rowHeightPx, digitSp, hintSp));
         row2.addView(createDigitKey('6', rowHeightPx, digitSp, hintSp));
         row2.addView(createSymbolActionKey("-", rowHeightPx, scaledTextSp(24),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText));
+                theme.keySpecialColor, theme.keySpecialPressedColor, theme.keyTextColor));
         addView(row2);
 
         // Row 3: [7/৭] [8/৮] [9/৯] [+]
@@ -148,7 +144,7 @@ public class NumpadPanelView extends LinearLayout {
         row3.addView(createDigitKey('8', rowHeightPx, digitSp, hintSp));
         row3.addView(createDigitKey('9', rowHeightPx, digitSp, hintSp));
         row3.addView(createSymbolActionKey("+", rowHeightPx, scaledTextSp(24),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText));
+                theme.keySpecialColor, theme.keySpecialPressedColor, theme.keyTextColor));
         addView(row3);
 
         // Row 4: [।/.] [0/০] [,] [Enter]
@@ -158,9 +154,9 @@ public class NumpadPanelView extends LinearLayout {
         row4.addView(createHintedSymbolKey(primaryStop, altStop, rowHeightPx, symbolSp, hintSp));
         row4.addView(createDigitKey('0', rowHeightPx, digitSp, hintSp));
         row4.addView(createSymbolActionKey(",", rowHeightPx, symbolSp,
-                colorKeyNormal, colorKeyNormalPressed, colorKeyText));
+                theme.keyNormalColor, theme.keyNormalPressedColor, theme.keyTextColor));
         TextView enterBtn = createSimpleKey("↵", rowHeightPx, scaledTextSp(22),
-                colorKeyEnter, colorKeyEnterPressed, Color.parseColor("#FF0B111A"), 1f);
+                theme.accentColor, theme.accentPressedColor, theme.accentTextColor, 1f);
         enterBtn.setContentDescription(getContext().getString(R.string.cd_enter));
         attachSimpleTouch(enterBtn, null, listener::onEnterPressed);
         row4.addView(enterBtn);
@@ -169,7 +165,7 @@ public class NumpadPanelView extends LinearLayout {
         // Compact bottom row: [ABC] [Space] [?123]
         LinearLayout bottomRow = createRow();
         TextView abcBtn = createSimpleKey("ABC", bottomBarHeightPx, scaledTextSp(14),
-                colorKeySpecial, colorKeySpecialPressed, colorAccent, 1.25f);
+                theme.keySpecialColor, theme.keySpecialPressedColor, theme.accentColor, 1.25f);
         abcBtn.setContentDescription(getContext().getString(R.string.cd_numpad_abc));
         attachSimpleTouch(abcBtn, null, listener::onCloseRequested);
         bottomRow.addView(abcBtn);
@@ -177,13 +173,13 @@ public class NumpadPanelView extends LinearLayout {
         String spaceLabel = currentMode == Mode.EN ? "English"
                 : (currentMode == Mode.BANGLA ? "বাংলা" : "Avro • বাংলা");
         TextView spaceBtn = createSimpleKey(spaceLabel, bottomBarHeightPx, scaledTextSp(13),
-                colorKeyNormal, colorKeyNormalPressed, colorKeyHint, 1.75f);
+                theme.keyNormalColor, theme.keyNormalPressedColor, theme.keyHintColor, 1.75f);
         spaceBtn.setContentDescription(getContext().getString(R.string.cd_space));
         attachSimpleTouch(spaceBtn, null, listener::onSpacePressed);
         bottomRow.addView(spaceBtn);
 
         TextView symBtn = createSimpleKey("?123", bottomBarHeightPx, scaledTextSp(14),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText, 1f);
+                theme.keySpecialColor, theme.keySpecialPressedColor, theme.keyTextColor, 1f);
         symBtn.setContentDescription(getContext().getString(R.string.cd_symbols));
         attachSimpleTouch(symBtn, null, listener::onOpenSymbols);
         bottomRow.addView(symBtn);
@@ -205,19 +201,19 @@ public class NumpadPanelView extends LinearLayout {
         String primary = KeyboardLayouts.getDigitForMode(enDigit, currentMode);
         String alt = KeyboardLayouts.getOppositeDigit(primary);
         return createHintedKey(primary, alt, heightPx, textSp, hintSp,
-                colorKeyNormal, colorKeyNormalPressed, true);
+                theme.keyNormalColor, theme.keyNormalPressedColor, true);
     }
 
     private View createHintedSymbolKey(String primary, String alt, int heightPx, float textSp, float hintSp) {
         return createHintedKey(primary, alt, heightPx, textSp, hintSp,
-                colorKeyNormal, colorKeyNormalPressed, false);
+                theme.keyNormalColor, theme.keyNormalPressedColor, false);
     }
 
     private View createHintedKey(String primary, String alt, int heightPx,
                                  float textSp, float hintSp,
                                  int normalColor, int pressedColor, boolean isDigit) {
         FrameLayout container = new FrameLayout(getContext());
-        container.setBackground(createKeyDrawable(normalColor, pressedColor, dp(10)));
+        container.setBackground(createKeyDrawable(normalColor, pressedColor));
         container.setClickable(true);
         container.setFocusable(true);
         container.setContentDescription(primary + (alt != null ? ", " + alt : ""));
@@ -227,7 +223,7 @@ public class NumpadPanelView extends LinearLayout {
 
         TextView tvPrimary = new TextView(getContext());
         tvPrimary.setText(primary);
-        tvPrimary.setTextColor(colorKeyText);
+        tvPrimary.setTextColor(theme.keyTextColor);
         tvPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
         tvPrimary.setTypeface(Typeface.DEFAULT_BOLD);
         tvPrimary.setGravity(Gravity.CENTER);
@@ -239,7 +235,7 @@ public class NumpadPanelView extends LinearLayout {
         if (alt != null && !alt.isEmpty()) {
             TextView tvHint = new TextView(getContext());
             tvHint.setText(alt);
-            tvHint.setTextColor(colorKeyHint);
+            tvHint.setTextColor(theme.keyHintColor);
             tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, hintSp);
             tvHint.setTypeface(Typeface.DEFAULT_BOLD);
             tvHint.setPadding(0, dp(4), dp(8), 0);
@@ -311,7 +307,7 @@ public class NumpadPanelView extends LinearLayout {
         btn.setSingleLine(true);
         btn.setMinHeight(heightPx);
         btn.setMinimumHeight(heightPx);
-        btn.setBackground(createKeyDrawable(normalColor, pressedColor, dp(10)));
+        btn.setBackground(createKeyDrawable(normalColor, pressedColor));
         btn.setClickable(true);
         btn.setFocusable(true);
         LayoutParams lp = new LayoutParams(0, heightPx, weight);
@@ -361,23 +357,16 @@ public class NumpadPanelView extends LinearLayout {
         v.animate().scaleX(1f).scaleY(1f).setDuration(60).start();
     }
 
-    private Drawable createKeyDrawable(int normalColor, int pressedColor, int radiusPx) {
-        GradientDrawable normal = new GradientDrawable();
-        normal.setShape(GradientDrawable.RECTANGLE);
-        normal.setCornerRadius(radiusPx);
-        normal.setColor(normalColor);
-        normal.setStroke(dp(1), Color.parseColor("#22FFFFFF"));
-
-        GradientDrawable pressed = new GradientDrawable();
-        pressed.setShape(GradientDrawable.RECTANGLE);
-        pressed.setCornerRadius(radiusPx);
-        pressed.setColor(pressedColor);
-
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        states.addState(new int[]{}, normal);
-
-        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#332DD4BF")), states, pressed);
+    private Drawable createKeyDrawable(int normalColor, int pressedColor) {
+        return KeyboardTheme.createKeyDrawable(
+                theme,
+                normalColor,
+                pressedColor,
+                dp(cornerRadiusDp),
+                borderEnabled,
+                dp(1),
+                keyOpacityPercent
+        );
     }
 
     private int scaledHeightPx(int baseDp) {

@@ -5,13 +5,11 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,11 +24,11 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -92,9 +90,15 @@ public class MyKeyboardService extends InputMethodService {
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener =
             this::captureCurrentClipboardItem;
 
+    private FrameLayout rootFrame;
+    private ImageView bgPhotoImageView;
+    private View bgScrimOverlay;
     private LinearLayout rootContainer;
+    private LinearLayout toolbarLayout;
+    private View toolbarDividerView;
     private LinearLayout suggestionBar;
     private View suggestionDivider;
+    private final List<View> suggestionSeparators = new ArrayList<>();
     private LinearLayout keysContainer;
     private NumpadPanelView numpadPanelView;
     private EmojiPanelView emojiPanelView;
@@ -116,18 +120,13 @@ public class MyKeyboardService extends InputMethodService {
     private TextView keyPopupText;
     private final int[] popupAnchorLoc = new int[2];
 
-    private int colorBg;
-    private int colorStripBg;
-    private int colorKeyNormal;
-    private int colorKeyNormalPressed;
-    private int colorKeySpecial;
-    private int colorKeySpecialPressed;
-    private int colorKeyEnter;
-    private int colorKeyEnterPressed;
-    private int colorKeyText;
-    private int colorKeyHint;
-    private int colorChipActive;
-    private int colorChipInactive;
+    private KeyboardTheme activeTheme = KeyboardTheme.DARK_TEAL;
+    private int cornerRadiusDp = KeyboardPrefs.DEFAULT_CORNER_RADIUS_DP;
+    private boolean borderEnabled = KeyboardPrefs.DEFAULT_BORDER_ENABLED;
+    private int keyOpacityPercent = 100;
+    private int bgBlurRadius = KeyboardPrefs.DEFAULT_BG_BLUR;
+    private int bgDarknessPercent = KeyboardPrefs.DEFAULT_BG_DARKNESS;
+    private boolean hasPhotoBg = false;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (prefs, key) -> {
@@ -142,6 +141,9 @@ public class MyKeyboardService extends InputMethodService {
                         rebuildKeyboardBody();
                         applyPanelHeights();
                     }
+                } else if (KeyboardPrefs.isThemePrefKey(key)) {
+                    loadThemePrefs();
+                    applyThemeToAllViews();
                 }
             };
 
@@ -208,7 +210,7 @@ public class MyKeyboardService extends InputMethodService {
     @Override
     public void onCreate() {
         super.onCreate();
-        initColors();
+        loadThemePrefs();
         loadSizePrefs();
         hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
         KeyboardPrefs.getPrefs(this).registerOnSharedPreferenceChangeListener(prefsListener);
@@ -243,32 +245,140 @@ public class MyKeyboardService extends InputMethodService {
         bottomPaddingDp = KeyboardPrefs.getBottomPaddingDp(this);
     }
 
-    private void initColors() {
-        colorBg = ContextCompat.getColor(this, R.color.kb_background);
-        colorStripBg = ContextCompat.getColor(this, R.color.kb_strip_background);
-        colorKeyNormal = ContextCompat.getColor(this, R.color.kb_key_normal);
-        colorKeyNormalPressed = ContextCompat.getColor(this, R.color.kb_key_normal_pressed);
-        colorKeySpecial = ContextCompat.getColor(this, R.color.kb_key_special);
-        colorKeySpecialPressed = ContextCompat.getColor(this, R.color.kb_key_special_pressed);
-        colorKeyEnter = ContextCompat.getColor(this, R.color.kb_key_enter);
-        colorKeyEnterPressed = ContextCompat.getColor(this, R.color.kb_key_enter_pressed);
-        colorKeyText = ContextCompat.getColor(this, R.color.kb_key_text);
-        colorKeyHint = ContextCompat.getColor(this, R.color.kb_key_hint);
-        colorChipActive = ContextCompat.getColor(this, R.color.kb_chip_active);
-        colorChipInactive = ContextCompat.getColor(this, R.color.kb_chip_inactive);
+    private void loadThemePrefs() {
+        activeTheme = KeyboardPrefs.getActiveTheme(this);
+        cornerRadiusDp = KeyboardPrefs.getKeyCornerRadiusDp(this);
+        borderEnabled = KeyboardPrefs.isKeyBorderEnabled(this);
+        keyOpacityPercent = KeyboardPrefs.getKeyOpacityPercent(this);
+        bgBlurRadius = KeyboardPrefs.getBgBlur(this);
+        bgDarknessPercent = KeyboardPrefs.getBgDarkness(this);
+        hasPhotoBg = KeyboardBackgroundHelper.hasSavedPhoto(this);
+    }
+
+    private void applyThemeToAllViews() {
+        if (rootFrame == null || rootContainer == null) {
+            return;
+        }
+        hasPhotoBg = KeyboardBackgroundHelper.hasSavedPhoto(this);
+        rootFrame.setBackgroundColor(activeTheme.bgColor);
+        rootContainer.setBackgroundColor(Color.TRANSPARENT);
+
+        if (bgPhotoImageView != null && bgScrimOverlay != null) {
+            if (hasPhotoBg) {
+                Bitmap bmp = KeyboardBackgroundHelper.loadBackgroundBitmap(this, bgBlurRadius);
+                if (bmp != null) {
+                    bgPhotoImageView.setImageBitmap(bmp);
+                    bgPhotoImageView.setVisibility(View.VISIBLE);
+                    bgScrimOverlay.setBackgroundColor(
+                            KeyboardBackgroundHelper.createDarknessOverlayColor(bgDarknessPercent)
+                    );
+                    bgScrimOverlay.setVisibility(View.VISIBLE);
+                } else {
+                    hasPhotoBg = false;
+                    bgPhotoImageView.setImageDrawable(null);
+                    bgPhotoImageView.setVisibility(View.GONE);
+                    bgScrimOverlay.setVisibility(View.GONE);
+                }
+            } else {
+                bgPhotoImageView.setImageDrawable(null);
+                bgPhotoImageView.setVisibility(View.GONE);
+                bgScrimOverlay.setVisibility(View.GONE);
+            }
+        }
+
+        if (toolbarLayout != null) {
+            toolbarLayout.setBackgroundColor(hasPhotoBg
+                    ? KeyboardTheme.applyOpacity(activeTheme.stripBgColor, Math.max(25, keyOpacityPercent / 2))
+                    : activeTheme.stripBgColor);
+        }
+        if (toolbarDividerView != null) {
+            toolbarDividerView.setBackgroundColor(
+                    KeyboardTheme.applyOpacity(activeTheme.dividerColor, hasPhotoBg ? 50 : 100)
+            );
+        }
+        if (suggestionBar != null) {
+            suggestionBar.setBackgroundColor(hasPhotoBg
+                    ? KeyboardTheme.applyOpacity(activeTheme.suggestionBgColor, Math.max(25, keyOpacityPercent / 2))
+                    : activeTheme.suggestionBgColor);
+        }
+        if (suggestionDivider != null) {
+            suggestionDivider.setBackgroundColor(
+                    KeyboardTheme.applyOpacity(activeTheme.dividerColor, hasPhotoBg ? 50 : 100)
+            );
+        }
+        int sepColor = KeyboardTheme.applyOpacity(activeTheme.dividerColor, hasPhotoBg ? 55 : 100);
+        for (View sep : suggestionSeparators) {
+            sep.setBackgroundColor(sepColor);
+        }
+        for (int i = 0; i < 3; i++) {
+            TextView tv = suggestionViews[i];
+            if (tv != null) {
+                tv.setTextColor(i == 1 ? activeTheme.accentColor : activeTheme.keyTextColor);
+                tv.setBackground(createKeyDrawable(
+                        Color.TRANSPARENT,
+                        activeTheme.keyNormalPressedColor,
+                        dp(Math.min(12, cornerRadiusDp))
+                ));
+            }
+        }
+        if (keyPopupText != null) {
+            keyPopupText.setTextColor(activeTheme.popupTextColor);
+            keyPopupText.setBackground(createRoundedDrawable(
+                    activeTheme.popupBgColor,
+                    activeTheme.accentColor,
+                    dp(Math.min(16, cornerRadiusDp + 2))
+            ));
+        }
+
+        if (emojiPanelView != null) {
+            emojiPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+        }
+        if (clipboardPanelView != null) {
+            clipboardPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+        }
+        if (numpadPanelView != null) {
+            numpadPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+        }
+
+        updateToolbarState();
+        rebuildKeyboardBody();
     }
 
     @Override
     public View onCreateInputView() {
-        rootContainer = new LinearLayout(this);
-        rootContainer.setOrientation(LinearLayout.VERTICAL);
-        rootContainer.setBackgroundColor(colorBg);
-        rootContainer.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+        loadThemePrefs();
+
+        rootFrame = new FrameLayout(this);
+        rootFrame.setBackgroundColor(activeTheme.bgColor);
+        rootFrame.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        ViewCompat.setOnApplyWindowInsetsListener(rootContainer, (v, insets) -> {
+        bgPhotoImageView = new ImageView(this);
+        bgPhotoImageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bgPhotoImageView.setVisibility(View.GONE);
+        rootFrame.addView(bgPhotoImageView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        bgScrimOverlay = new View(this);
+        bgScrimOverlay.setVisibility(View.GONE);
+        rootFrame.addView(bgScrimOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        rootContainer = new LinearLayout(this);
+        rootContainer.setOrientation(LinearLayout.VERTICAL);
+        rootContainer.setBackgroundColor(Color.TRANSPARENT);
+        rootFrame.addView(rootContainer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootFrame, (v, insets) -> {
             lastNavBarBottomInsetPx = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
             applyRootBottomPadding();
             return insets;
@@ -408,9 +518,9 @@ public class MyKeyboardService extends InputMethodService {
         ));
 
         applyRootBottomPadding();
-        rebuildKeyboardBody();
+        applyThemeToAllViews();
         refreshSuggestions();
-        return rootContainer;
+        return rootFrame;
     }
 
     private void applyRootBottomPadding() {
@@ -446,6 +556,7 @@ public class MyKeyboardService extends InputMethodService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
+        loadThemePrefs();
         loadSizePrefs();
         captureCurrentClipboardItem();
         clearAvroBufferWithoutCommit();
@@ -454,8 +565,7 @@ public class MyKeyboardService extends InputMethodService {
             applyRootBottomPadding();
             applyPanelHeights();
             updateAutoCapitalization(false);
-            updateToolbarState();
-            rebuildKeyboardBody();
+            applyThemeToAllViews();
             refreshSuggestions();
         }
     }
@@ -512,14 +622,14 @@ public class MyKeyboardService extends InputMethodService {
 
     private void initKeyPopup() {
         keyPopupText = new TextView(this);
-        keyPopupText.setTextColor(Color.parseColor("#FFF8FAFC"));
+        keyPopupText.setTextColor(activeTheme.popupTextColor);
         keyPopupText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         keyPopupText.setTypeface(Typeface.DEFAULT_BOLD);
         keyPopupText.setGravity(Gravity.CENTER);
         keyPopupText.setBackground(createRoundedDrawable(
-                Color.parseColor("#FF374151"),
-                Color.parseColor("#FF2DD4BF"),
-                dp(12)
+                activeTheme.popupBgColor,
+                activeTheme.accentColor,
+                dp(Math.min(16, cornerRadiusDp + 2))
         ));
         keyPopupText.setElevation(dp(8));
 
@@ -561,11 +671,11 @@ public class MyKeyboardService extends InputMethodService {
      * Exact top toolbar row: [EN] [বাংলা] [Avro] [📋] [?123]
      */
     private void buildTopToolbar() {
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setBackgroundColor(colorStripBg);
-        toolbar.setPadding(dp(6), dp(5), dp(6), dp(5));
+        toolbarLayout = new LinearLayout(this);
+        toolbarLayout.setOrientation(LinearLayout.HORIZONTAL);
+        toolbarLayout.setGravity(Gravity.CENTER_VERTICAL);
+        toolbarLayout.setBackgroundColor(activeTheme.stripBgColor);
+        toolbarLayout.setPadding(dp(6), dp(5), dp(6), dp(5));
 
         chipEn = createToolbarChip("EN", 1f, () -> switchToMode(Mode.EN));
         chipBangla = createToolbarChip("বাংলা", 1.15f, () -> switchToMode(Mode.BANGLA));
@@ -623,20 +733,20 @@ public class MyKeyboardService extends InputMethodService {
             }
         });
 
-        toolbar.addView(chipEn);
-        toolbar.addView(chipBangla);
-        toolbar.addView(chipAvro);
-        toolbar.addView(btnClipboardToggle);
-        toolbar.addView(btnSymbolsToggle);
+        toolbarLayout.addView(chipEn);
+        toolbarLayout.addView(chipBangla);
+        toolbarLayout.addView(chipAvro);
+        toolbarLayout.addView(btnClipboardToggle);
+        toolbarLayout.addView(btnSymbolsToggle);
 
-        rootContainer.addView(toolbar, new LinearLayout.LayoutParams(
+        rootContainer.addView(toolbarLayout, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        View divider = new View(this);
-        divider.setBackgroundColor(Color.parseColor("#FF242A36"));
-        rootContainer.addView(divider, new LinearLayout.LayoutParams(
+        toolbarDividerView = new View(this);
+        toolbarDividerView.setBackgroundColor(activeTheme.dividerColor);
+        rootContainer.addView(toolbarDividerView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(1)
         ));
@@ -668,8 +778,9 @@ public class MyKeyboardService extends InputMethodService {
         suggestionBar = new LinearLayout(this);
         suggestionBar.setOrientation(LinearLayout.HORIZONTAL);
         suggestionBar.setGravity(Gravity.CENTER_VERTICAL);
-        suggestionBar.setBackgroundColor(Color.parseColor("#FF151922"));
+        suggestionBar.setBackgroundColor(activeTheme.suggestionBgColor);
         suggestionBar.setPadding(dp(4), dp(2), dp(4), dp(2));
+        suggestionSeparators.clear();
 
         for (int i = 0; i < 3; i++) {
             final int slotIndex = i;
@@ -680,11 +791,11 @@ public class MyKeyboardService extends InputMethodService {
             tv.setMinHeight(dp(38));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, i == 1 ? 15 : 14);
             tv.setTypeface(i == 1 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            tv.setTextColor(i == 1 ? Color.parseColor("#FF2DD4BF") : Color.parseColor("#FFCBD5E1"));
+            tv.setTextColor(i == 1 ? activeTheme.accentColor : activeTheme.keyTextColor);
             tv.setBackground(createKeyDrawable(
                     Color.TRANSPARENT,
-                    Color.parseColor("#FF283040"),
-                    dp(8)
+                    activeTheme.keyNormalPressedColor,
+                    dp(Math.min(12, cornerRadiusDp))
             ));
             tv.setContentDescription(getString(R.string.cd_suggestion));
             tv.setOnClickListener(v -> onSuggestionClicked(slotIndex, v));
@@ -696,8 +807,9 @@ public class MyKeyboardService extends InputMethodService {
 
             if (i < 2) {
                 View sep = new View(this);
-                sep.setBackgroundColor(Color.parseColor("#FF262D3B"));
+                sep.setBackgroundColor(activeTheme.dividerColor);
                 suggestionBar.addView(sep, new LinearLayout.LayoutParams(dp(1), dp(20)));
+                suggestionSeparators.add(sep);
             }
         }
 
@@ -707,7 +819,7 @@ public class MyKeyboardService extends InputMethodService {
         ));
 
         suggestionDivider = new View(this);
-        suggestionDivider.setBackgroundColor(Color.parseColor("#FF202632"));
+        suggestionDivider.setBackgroundColor(activeTheme.dividerColor);
         rootContainer.addView(suggestionDivider, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(1)
@@ -842,17 +954,17 @@ public class MyKeyboardService extends InputMethodService {
         if (chip == null) {
             return;
         }
-        int radius = dp(pill ? 16 : 10);
+        int radius = dp(pill ? Math.min(20, Math.max(cornerRadiusDp, 10)) : Math.min(16, cornerRadiusDp));
         if (active) {
-            chip.setBackground(createKeyDrawable(colorChipActive, colorKeyEnterPressed, radius));
-            chip.setTextColor(Color.parseColor("#FF0B111A"));
+            chip.setBackground(createKeyDrawable(activeTheme.accentColor, activeTheme.accentPressedColor, radius));
+            chip.setTextColor(activeTheme.accentTextColor);
         } else {
             chip.setBackground(createKeyDrawable(
-                    pill ? colorChipInactive : colorKeySpecial,
-                    pill ? colorKeyNormalPressed : colorKeySpecialPressed,
+                    pill ? activeTheme.chipInactiveColor : activeTheme.keySpecialColor,
+                    pill ? activeTheme.keyNormalPressedColor : activeTheme.keySpecialPressedColor,
                     radius
             ));
-            chip.setTextColor(pill ? colorKeyHint : colorKeyText);
+            chip.setTextColor(pill ? activeTheme.keyHintColor : activeTheme.keyTextColor);
         }
     }
 
@@ -1008,8 +1120,8 @@ public class MyKeyboardService extends InputMethodService {
         rowLp.setMargins(0, dp(2), 0, dp(2));
         row.setLayoutParams(rowLp);
 
-        int bgColor = compactTone ? colorKeySpecial : colorKeyNormal;
-        int pressedColor = compactTone ? colorKeySpecialPressed : colorKeyNormalPressed;
+        int bgColor = compactTone ? activeTheme.keySpecialColor : activeTheme.keyNormalColor;
+        int pressedColor = compactTone ? activeTheme.keySpecialPressedColor : activeTheme.keyNormalPressedColor;
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
         float hintSp = Math.max(7.5f, scaledTextSp(8));
@@ -1048,14 +1160,14 @@ public class MyKeyboardService extends InputMethodService {
                 final String primary = key;
                 final String alt = KeyboardLayouts.getOppositeDigit(key);
                 row.addView(createHintedKeyView(
-                        primary, alt, hPx, textSp, hintSp, colorKeySpecial, colorKeySpecialPressed,
+                        primary, alt, hPx, textSp, hintSp, activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor,
                         () -> commitDigitText(primary),
                         () -> commitDigitText(alt),
                         null, null, false
                 ));
             } else {
                 TextView btn = createKeyButtonPx(key, hPx, textSp,
-                        colorKeySpecial, colorKeySpecialPressed, colorKeyText);
+                        activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
                 lp.setMargins(dp(2), 0, dp(2), 0);
                 btn.setLayoutParams(lp);
@@ -1090,7 +1202,7 @@ public class MyKeyboardService extends InputMethodService {
             final String digitHint = (digitHints != null && i < digitHints.length) ? digitHints[i] : null;
 
             View keyView = createHintedKeyView(
-                    display, digitHint, hPx, textSp, hintSp, colorKeyNormal, colorKeyNormalPressed,
+                    display, digitHint, hPx, textSp, hintSp, activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor,
                     null,
                     digitHint != null ? () -> commitDigitText(digitHint) : null,
                     lower, upperStr, isAvro
@@ -1105,7 +1217,7 @@ public class MyKeyboardService extends InputMethodService {
                                      Runnable onPrimaryTap, Runnable onLongPressAlt,
                                      String slotLower, String slotUpper, boolean isAvroLetter) {
         FrameLayout container = new FrameLayout(this);
-        container.setBackground(createKeyDrawable(bgColor, pressedColor, dp(8)));
+        container.setBackground(createKeyDrawable(bgColor, pressedColor, dp(cornerRadiusDp)));
         container.setClickable(true);
         container.setFocusable(true);
         container.setContentDescription(primaryLabel + (hintLabel != null ? ", " + hintLabel : ""));
@@ -1115,7 +1227,7 @@ public class MyKeyboardService extends InputMethodService {
 
         TextView tvPrimary = new TextView(this);
         tvPrimary.setText(primaryLabel);
-        tvPrimary.setTextColor(colorKeyText);
+        tvPrimary.setTextColor(activeTheme.keyTextColor);
         tvPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
         tvPrimary.setTypeface(Typeface.DEFAULT_BOLD);
         tvPrimary.setGravity(Gravity.CENTER);
@@ -1132,7 +1244,7 @@ public class MyKeyboardService extends InputMethodService {
         if (hintLabel != null && !hintLabel.isEmpty()) {
             TextView tvHint = new TextView(this);
             tvHint.setText(hintLabel);
-            tvHint.setTextColor(colorKeyHint);
+            tvHint.setTextColor(activeTheme.keyHintColor);
             tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, hintSp);
             tvHint.setTypeface(Typeface.DEFAULT_BOLD);
             tvHint.setPadding(0, dp(2), dp(3), 0);
@@ -1209,8 +1321,8 @@ public class MyKeyboardService extends InputMethodService {
         rowLp.setMargins(0, dp(2), 0, dp(2));
         row.setLayoutParams(rowLp);
 
-        int bgColor = compactTone ? colorKeySpecial : colorKeyNormal;
-        int pressedColor = compactTone ? colorKeySpecialPressed : colorKeyNormalPressed;
+        int bgColor = compactTone ? activeTheme.keySpecialColor : activeTheme.keyNormalColor;
+        int pressedColor = compactTone ? activeTheme.keySpecialPressedColor : activeTheme.keyNormalPressedColor;
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
         boolean upper = isShifted || isCapsLocked;
@@ -1220,7 +1332,7 @@ public class MyKeyboardService extends InputMethodService {
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, textSp, bgColor, pressedColor, colorKeyText);
+            TextView keyBtn = createKeyButtonPx(display, hPx, textSp, bgColor, pressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
             keyBtn.setLayoutParams(lp);
@@ -1257,7 +1369,8 @@ public class MyKeyboardService extends InputMethodService {
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, textSp, colorKeyNormal, colorKeyNormalPressed, colorKeyText);
+            TextView keyBtn = createKeyButtonPx(display, hPx, textSp,
+                    activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
             keyBtn.setLayoutParams(lp);
@@ -1289,7 +1402,8 @@ public class MyKeyboardService extends InputMethodService {
         float sideWeight = (isSymbolsPanel && isSymbolsPage2) ? 1.25f : 1.45f;
 
         TextView shiftBtn = createKeyButtonPx(
-                resolveShiftLabel(), hPx, shiftSp, colorKeySpecial, colorKeySpecialPressed, colorKeyText
+                resolveShiftLabel(), hPx, shiftSp,
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor
         );
         shiftBtn.setContentDescription(isSymbolsPanel
                 ? (isSymbolsPage2 ? "?123" : "=\\<")
@@ -1326,7 +1440,8 @@ public class MyKeyboardService extends InputMethodService {
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, keySp, colorKeyNormal, colorKeyNormalPressed, colorKeyText);
+            TextView keyBtn = createKeyButtonPx(display, hPx, keySp,
+                    activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
             keyBtn.setLayoutParams(lp);
@@ -1339,7 +1454,7 @@ public class MyKeyboardService extends InputMethodService {
         }
 
         TextView backspaceBtn = createKeyButtonPx("⌫", hPx, scaledTextSp(18),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText);
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
         backspaceBtn.setContentDescription(getString(R.string.cd_backspace));
         LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(0, hPx, sideWeight);
         backLp.setMargins(dp(3), 0, dp(2), 0);
@@ -1368,7 +1483,7 @@ public class MyKeyboardService extends InputMethodService {
 
         // 1. Bengali danda "।" button replacing bottom-left mode switch in ALL modes
         TextView dandaBtn = createKeyButtonPx("।", hPx, scaledTextSp(19),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText);
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
         dandaBtn.setContentDescription(getString(R.string.cd_danda));
         LinearLayout.LayoutParams dandaLp = new LinearLayout.LayoutParams(0, hPx, 1.0f);
         dandaLp.setMargins(dp(2), 0, dp(2), 0);
@@ -1378,7 +1493,7 @@ public class MyKeyboardService extends InputMethodService {
 
         // 2. Emoji panel button
         TextView emojiBtn = createKeyButtonPx("😊", hPx, scaledTextSp(17),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText);
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
         emojiBtn.setContentDescription(getString(R.string.cd_emoji));
         LinearLayout.LayoutParams emojiLp = new LinearLayout.LayoutParams(0, hPx, 1.0f);
         emojiLp.setMargins(dp(2), 0, dp(2), 0);
@@ -1399,7 +1514,7 @@ public class MyKeyboardService extends InputMethodService {
         // 4. Space bar (double-tap = ". ", swipe left/right = move cursor)
         final String spaceLabel = getSpacebarLabel();
         TextView spaceBtn = createKeyButtonPx(spaceLabel, hPx, scaledTextSp(13),
-                colorKeyNormal, colorKeyNormalPressed, colorKeyHint);
+                activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyHintColor);
         spaceBtn.setContentDescription(getString(R.string.cd_space));
         LinearLayout.LayoutParams spaceLp = new LinearLayout.LayoutParams(0, hPx, 3.35f);
         spaceLp.setMargins(dp(2), 0, dp(2), 0);
@@ -1414,7 +1529,7 @@ public class MyKeyboardService extends InputMethodService {
 
         // 8. Enter key
         TextView enterBtn = createKeyButtonPx("↵", hPx, scaledTextSp(19),
-                colorKeyEnter, colorKeyEnterPressed, Color.parseColor("#FF0B111A"));
+                activeTheme.accentColor, activeTheme.accentPressedColor, activeTheme.accentTextColor);
         enterBtn.setContentDescription(getString(R.string.cd_enter));
         LinearLayout.LayoutParams enterLp = new LinearLayout.LayoutParams(0, hPx, 1.45f);
         enterLp.setMargins(dp(2), 0, dp(2), 0);
@@ -1427,7 +1542,8 @@ public class MyKeyboardService extends InputMethodService {
 
     private View createCommaSettingsKey(int heightPx, float weight) {
         FrameLayout container = new FrameLayout(this);
-        container.setBackground(createKeyDrawable(colorKeySpecial, colorKeySpecialPressed, dp(8)));
+        container.setBackground(createKeyDrawable(
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, dp(cornerRadiusDp)));
         container.setClickable(true);
         container.setFocusable(true);
         container.setContentDescription(getString(R.string.cd_comma_settings));
@@ -1437,7 +1553,7 @@ public class MyKeyboardService extends InputMethodService {
 
         TextView tvComma = new TextView(this);
         tvComma.setText(",");
-        tvComma.setTextColor(colorKeyText);
+        tvComma.setTextColor(activeTheme.keyTextColor);
         tvComma.setTextSize(TypedValue.COMPLEX_UNIT_SP, scaledTextSp(17));
         tvComma.setTypeface(Typeface.DEFAULT_BOLD);
         tvComma.setGravity(Gravity.CENTER);
@@ -1448,7 +1564,7 @@ public class MyKeyboardService extends InputMethodService {
 
         TextView tvGearHint = new TextView(this);
         tvGearHint.setText("⚙");
-        tvGearHint.setTextColor(colorKeyHint);
+        tvGearHint.setTextColor(activeTheme.keyHintColor);
         tvGearHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
         tvGearHint.setPadding(0, dp(2), dp(3), 0);
         FrameLayout.LayoutParams gearLp = new FrameLayout.LayoutParams(
@@ -1510,7 +1626,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private TextView createPunctuationKey(String symbol, int hPx, float weight) {
         TextView btn = createKeyButtonPx(symbol, hPx, scaledTextSp(16),
-                colorKeySpecial, colorKeySpecialPressed, colorKeyText);
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, weight);
         lp.setMargins(dp(1), 0, dp(1), 0);
         btn.setLayoutParams(lp);
@@ -1756,11 +1872,11 @@ public class MyKeyboardService extends InputMethodService {
         boolean shiftActive = !isSymbolsPanel && (isShifted || isCapsLocked);
         activeShiftBtn.setText(resolveShiftLabel());
         activeShiftBtn.setBackground(createKeyDrawable(
-                shiftActive ? colorChipActive : colorKeySpecial,
-                shiftActive ? colorKeyEnterPressed : colorKeySpecialPressed,
-                dp(8)
+                shiftActive ? activeTheme.accentColor : activeTheme.keySpecialColor,
+                shiftActive ? activeTheme.accentPressedColor : activeTheme.keySpecialPressedColor,
+                dp(cornerRadiusDp)
         ));
-        activeShiftBtn.setTextColor(shiftActive ? Color.parseColor("#FF0B111A") : colorKeyText);
+        activeShiftBtn.setTextColor(shiftActive ? activeTheme.accentTextColor : activeTheme.keyTextColor);
     }
 
     private void onSpacePressed() {
@@ -2055,40 +2171,26 @@ public class MyKeyboardService extends InputMethodService {
         btn.setSingleLine(true);
         btn.setMinHeight(heightPx);
         btn.setMinimumHeight(heightPx);
-        btn.setBackground(createKeyDrawable(normalColor, pressedColor, dp(8)));
+        btn.setBackground(createKeyDrawable(normalColor, pressedColor, dp(cornerRadiusDp)));
         btn.setClickable(true);
         btn.setFocusable(true);
         return btn;
     }
 
     private Drawable createKeyDrawable(int normalColor, int pressedColor, int radiusPx) {
-        GradientDrawable normal = new GradientDrawable();
-        normal.setShape(GradientDrawable.RECTANGLE);
-        normal.setCornerRadius(radiusPx);
-        normal.setColor(normalColor);
-        if (normalColor != Color.TRANSPARENT) {
-            normal.setStroke(dp(1), Color.parseColor("#22FFFFFF"));
-        }
-
-        GradientDrawable pressed = new GradientDrawable();
-        pressed.setShape(GradientDrawable.RECTANGLE);
-        pressed.setCornerRadius(radiusPx);
-        pressed.setColor(pressedColor);
-
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
-        states.addState(new int[]{}, normal);
-
-        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#332DD4BF")), states, pressed);
+        return KeyboardTheme.createKeyDrawable(
+                activeTheme,
+                normalColor,
+                pressedColor,
+                radiusPx,
+                borderEnabled,
+                dp(1),
+                keyOpacityPercent
+        );
     }
 
     private Drawable createRoundedDrawable(int fillColor, int strokeColor, int radiusPx) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setShape(GradientDrawable.RECTANGLE);
-        drawable.setCornerRadius(radiusPx);
-        drawable.setColor(fillColor);
-        drawable.setStroke(dp(1), strokeColor);
-        return drawable;
+        return KeyboardTheme.createRoundedDrawable(fillColor, strokeColor, dp(1), radiusPx);
     }
 
     private void performTapHaptic(View view) {

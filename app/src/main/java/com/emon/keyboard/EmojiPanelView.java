@@ -40,13 +40,21 @@ public class EmojiPanelView extends LinearLayout {
     private final Map<Category, TextView> tabViews = new EnumMap<>(Category.class);
     private final LinearLayout gridContainer;
     private final ScrollView gridScroll;
+    private final View dividerView;
+    private final TextView abcBtn;
+    private final TextView backspaceBtn;
     private Category selectedCategory = Category.SMILEYS;
+
+    private KeyboardTheme theme = KeyboardTheme.DARK_TEAL;
+    private int cornerRadiusDp = KeyboardPrefs.DEFAULT_CORNER_RADIUS_DP;
+    private boolean borderEnabled = KeyboardPrefs.DEFAULT_BORDER_ENABLED;
+    private int keyOpacityPercent = 100;
 
     public EmojiPanelView(Context context, Listener listener) {
         super(context);
         this.listener = listener;
         setOrientation(VERTICAL);
-        setBackgroundColor(Color.parseColor("#FF13161C"));
+        setBackgroundColor(theme.bgColor);
         setPadding(dp(4), dp(4), dp(4), dp(4));
 
         gridScroll = new ScrollView(context);
@@ -101,9 +109,9 @@ public class EmojiPanelView extends LinearLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        View divider = new View(context);
-        divider.setBackgroundColor(Color.parseColor("#FF242A36"));
-        addView(divider, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        dividerView = new View(context);
+        dividerView.setBackgroundColor(theme.dividerColor);
+        addView(dividerView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
         // Scrollable emoji grid
         addView(gridScroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -114,14 +122,14 @@ public class EmojiPanelView extends LinearLayout {
         bottomRow.setGravity(Gravity.CENTER_VERTICAL);
         bottomRow.setPadding(dp(2), dp(4), dp(2), dp(2));
 
-        TextView abcBtn = new TextView(context);
+        abcBtn = new TextView(context);
         abcBtn.setText("ABC");
-        abcBtn.setTextColor(Color.parseColor("#FF0B111A"));
+        abcBtn.setTextColor(theme.accentTextColor);
         abcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         abcBtn.setTypeface(Typeface.DEFAULT_BOLD);
         abcBtn.setGravity(Gravity.CENTER);
         abcBtn.setMinHeight(dp(42));
-        abcBtn.setBackground(createRippleRect(Color.parseColor("#FF14B8A6"), dp(10)));
+        abcBtn.setBackground(createThemedRect(theme.accentColor, dp(cornerRadiusDp), false));
         abcBtn.setOnClickListener(v -> {
             listener.onHapticFeedback(v);
             listener.onCloseRequested();
@@ -132,15 +140,15 @@ public class EmojiPanelView extends LinearLayout {
 
         bottomRow.addView(new View(context), new LayoutParams(0, dp(42), 3f));
 
-        TextView backspaceBtn = new TextView(context);
+        backspaceBtn = new TextView(context);
         backspaceBtn.setText("⌫");
-        backspaceBtn.setTextColor(Color.parseColor("#FFF1F5F9"));
+        backspaceBtn.setTextColor(theme.keyTextColor);
         backspaceBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         backspaceBtn.setTypeface(Typeface.DEFAULT_BOLD);
         backspaceBtn.setGravity(Gravity.CENTER);
         backspaceBtn.setMinHeight(dp(42));
         backspaceBtn.setContentDescription(context.getString(R.string.cd_backspace));
-        backspaceBtn.setBackground(createRippleRect(Color.parseColor("#FF1D222C"), dp(10)));
+        backspaceBtn.setBackground(createThemedRect(theme.keySpecialColor, dp(cornerRadiusDp), borderEnabled));
         LayoutParams delLp = new LayoutParams(0, dp(42), 1.5f);
         delLp.setMargins(dp(4), 0, dp(2), 0);
         bottomRow.addView(backspaceBtn, delLp);
@@ -150,6 +158,24 @@ public class EmojiPanelView extends LinearLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+    }
+
+    public void applyThemeStyle(KeyboardTheme newTheme, int cornerRadiusDp,
+                                boolean borderEnabled, int keyOpacityPercent, boolean hasPhotoBg) {
+        this.theme = newTheme != null ? newTheme : KeyboardTheme.DARK_TEAL;
+        this.cornerRadiusDp = cornerRadiusDp;
+        this.borderEnabled = borderEnabled;
+        this.keyOpacityPercent = keyOpacityPercent;
+        setBackgroundColor(hasPhotoBg ? Color.TRANSPARENT : this.theme.bgColor);
+        dividerView.setBackgroundColor(KeyboardTheme.applyOpacity(this.theme.dividerColor, hasPhotoBg ? 60 : 100));
+        abcBtn.setTextColor(this.theme.accentTextColor);
+        abcBtn.setBackground(createThemedRect(this.theme.accentColor, dp(cornerRadiusDp), false));
+        backspaceBtn.setTextColor(this.theme.keyTextColor);
+        backspaceBtn.setBackground(createThemedRect(this.theme.keySpecialColor, dp(cornerRadiusDp), borderEnabled));
+        updateTabStyles();
+        if (getVisibility() == VISIBLE) {
+            renderCategoryGrid();
+        }
     }
 
     public void openAndRefresh() {
@@ -167,11 +193,11 @@ public class EmojiPanelView extends LinearLayout {
             boolean active = entry.getKey() == selectedCategory;
             TextView tv = entry.getValue();
             if (active) {
-                tv.setBackground(createRippleRect(Color.parseColor("#FF14B8A6"), dp(14)));
-                tv.setTextColor(Color.parseColor("#FF0B111A"));
+                tv.setBackground(createThemedRect(theme.accentColor, dp(14), false));
+                tv.setTextColor(theme.accentTextColor);
             } else {
-                tv.setBackground(createRippleRect(Color.parseColor("#FF1F2530"), dp(14)));
-                tv.setTextColor(Color.parseColor("#FF94A3B8"));
+                tv.setBackground(createThemedRect(theme.chipInactiveColor, dp(14), borderEnabled));
+                tv.setTextColor(theme.keyHintColor);
             }
         }
     }
@@ -192,7 +218,7 @@ public class EmojiPanelView extends LinearLayout {
         if (emojis.isEmpty()) {
             TextView empty = new TextView(getContext());
             empty.setText(R.string.emoji_recent_empty);
-            empty.setTextColor(Color.parseColor("#FF64748B"));
+            empty.setTextColor(theme.keyHintColor);
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(16), dp(36), dp(16), dp(36));
@@ -240,12 +266,24 @@ public class EmojiPanelView extends LinearLayout {
         }
     }
 
+    private Drawable createThemedRect(int color, int radiusPx, boolean withBorder) {
+        int fill = KeyboardTheme.applyOpacity(color, keyOpacityPercent);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.RECTANGLE);
+        bg.setCornerRadius(radiusPx);
+        bg.setColor(fill);
+        if (withBorder) {
+            bg.setStroke(dp(1), theme.keyBorderColor);
+        }
+        return new RippleDrawable(ColorStateList.valueOf(KeyboardTheme.rippleColor(theme)), bg, bg);
+    }
+
     private Drawable createRippleRect(int color, int radiusPx) {
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
         bg.setCornerRadius(radiusPx);
         bg.setColor(color);
-        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#332DD4BF")), bg, bg);
+        return new RippleDrawable(ColorStateList.valueOf(KeyboardTheme.rippleColor(theme)), bg, bg);
     }
 
     private int dp(int value) {

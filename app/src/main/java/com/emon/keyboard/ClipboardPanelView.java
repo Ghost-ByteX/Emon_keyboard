@@ -39,19 +39,29 @@ public class ClipboardPanelView extends LinearLayout {
 
     private final Listener listener;
     private final LinearLayout itemsContainer;
+    private final TextView titleView;
+    private final TextView hintView;
+    private final TextView clearAllBtn;
+    private final TextView abcBtn;
     private final TextView emptyView;
     private final LinearLayout actionBar;
     private final TextView actionItemPreview;
     private final TextView btnActionPin;
     private final TextView btnActionDelete;
+    private final TextView btnActionCancel;
     private String selectedTextForAction = null;
     private boolean selectedIsPinned = false;
+
+    private KeyboardTheme theme = KeyboardTheme.DARK_TEAL;
+    private int cornerRadiusDp = KeyboardPrefs.DEFAULT_CORNER_RADIUS_DP;
+    private boolean borderEnabled = KeyboardPrefs.DEFAULT_BORDER_ENABLED;
+    private int keyOpacityPercent = 100;
 
     public ClipboardPanelView(Context context, Listener listener) {
         super(context);
         this.listener = listener;
         setOrientation(VERTICAL);
-        setBackgroundColor(Color.parseColor("#FF13161C"));
+        setBackgroundColor(theme.bgColor);
         setPadding(dp(6), dp(4), dp(6), dp(4));
 
         // Header bar: title + hint + Clear All
@@ -63,24 +73,24 @@ public class ClipboardPanelView extends LinearLayout {
         LinearLayout titleCol = new LinearLayout(context);
         titleCol.setOrientation(VERTICAL);
 
-        TextView title = new TextView(context);
-        title.setText(R.string.clipboard_title);
-        title.setTextColor(Color.parseColor("#FFF8FAFC"));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        titleCol.addView(title);
+        titleView = new TextView(context);
+        titleView.setText(R.string.clipboard_title);
+        titleView.setTextColor(theme.keyTextColor);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleCol.addView(titleView);
 
-        TextView hint = new TextView(context);
-        hint.setText(R.string.clipboard_hint);
-        hint.setTextColor(Color.parseColor("#FF94A3B8"));
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        titleCol.addView(hint);
+        hintView = new TextView(context);
+        hintView.setText(R.string.clipboard_hint);
+        hintView.setTextColor(theme.keyHintColor);
+        hintView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        titleCol.addView(hintView);
 
         header.addView(titleCol, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView clearAllBtn = createChipButton(
+        clearAllBtn = createChipButton(
                 context.getString(R.string.clipboard_clear_all),
-                Color.parseColor("#FF2A303C"),
+                theme.keySpecialColor,
                 Color.parseColor("#FFF87171"),
                 dp(8)
         );
@@ -154,18 +164,18 @@ public class ClipboardPanelView extends LinearLayout {
         delLp.setMargins(0, 0, dp(4), 0);
         actionBar.addView(btnActionDelete, delLp);
 
-        TextView btnCancel = createChipButton(
+        btnActionCancel = createChipButton(
                 "✕",
-                Color.parseColor("#FF334155"),
-                Color.parseColor("#FFF8FAFC"),
+                theme.keySpecialColor,
+                theme.keyTextColor,
                 dp(8)
         );
-        btnCancel.setOnClickListener(v -> {
+        btnActionCancel.setOnClickListener(v -> {
             listener.onHapticFeedback(v);
             selectedTextForAction = null;
             actionBar.setVisibility(GONE);
         });
-        actionBar.addView(btnCancel);
+        actionBar.addView(btnActionCancel);
 
         addView(actionBar, actionLp);
 
@@ -196,16 +206,16 @@ public class ClipboardPanelView extends LinearLayout {
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
         bottomBar.setPadding(dp(2), dp(4), dp(2), dp(2));
 
-        TextView abcBtn = new TextView(context);
+        abcBtn = new TextView(context);
         abcBtn.setText("ABC");
-        abcBtn.setTextColor(Color.parseColor("#FF0B111A"));
+        abcBtn.setTextColor(theme.accentTextColor);
         abcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         abcBtn.setTypeface(Typeface.DEFAULT_BOLD);
         abcBtn.setGravity(Gravity.CENTER);
         abcBtn.setMinHeight(dp(42));
         abcBtn.setMinimumHeight(dp(42));
         abcBtn.setPadding(dp(22), dp(6), dp(22), dp(6));
-        abcBtn.setBackground(createRippleRect(Color.parseColor("#FF14B8A6"), dp(10)));
+        abcBtn.setBackground(createRippleRect(theme.accentColor, dp(cornerRadiusDp)));
         abcBtn.setOnClickListener(v -> {
             listener.onHapticFeedback(v);
             selectedTextForAction = null;
@@ -214,6 +224,37 @@ public class ClipboardPanelView extends LinearLayout {
         bottomBar.addView(abcBtn, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
 
         addView(bottomBar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    public void applyThemeStyle(KeyboardTheme newTheme, int cornerRadiusDp,
+                                boolean borderEnabled, int keyOpacityPercent, boolean hasPhotoBg) {
+        this.theme = newTheme != null ? newTheme : KeyboardTheme.DARK_TEAL;
+        this.cornerRadiusDp = cornerRadiusDp;
+        this.borderEnabled = borderEnabled;
+        this.keyOpacityPercent = keyOpacityPercent;
+        setBackgroundColor(hasPhotoBg ? Color.TRANSPARENT : this.theme.bgColor);
+        titleView.setTextColor(this.theme.keyTextColor);
+        hintView.setTextColor(this.theme.keyHintColor);
+        emptyView.setTextColor(this.theme.keyHintColor);
+        clearAllBtn.setBackground(createRippleRect(
+                KeyboardTheme.applyOpacity(this.theme.keySpecialColor, keyOpacityPercent),
+                dp(Math.min(12, cornerRadiusDp))
+        ));
+        actionBar.setBackground(createRoundedRect(
+                KeyboardTheme.applyOpacity(this.theme.keySpecialColor, Math.max(80, keyOpacityPercent)),
+                this.theme.accentColor,
+                dp(10)
+        ));
+        actionItemPreview.setTextColor(this.theme.keyTextColor);
+        btnActionPin.setBackground(createRippleRect(this.theme.accentColor, dp(8)));
+        btnActionPin.setTextColor(this.theme.accentTextColor);
+        btnActionCancel.setBackground(createRippleRect(this.theme.keyNormalColor, dp(8)));
+        btnActionCancel.setTextColor(this.theme.keyTextColor);
+        abcBtn.setTextColor(this.theme.accentTextColor);
+        abcBtn.setBackground(createRippleRect(this.theme.accentColor, dp(cornerRadiusDp)));
+        if (getVisibility() == VISIBLE) {
+            refresh();
+        }
     }
 
     public void refresh() {
@@ -233,7 +274,7 @@ public class ClipboardPanelView extends LinearLayout {
         if (!pinnedItems.isEmpty()) {
             itemsContainer.addView(createSectionHeader(
                     getContext().getString(R.string.clipboard_section_pinned),
-                    Color.parseColor("#FF2DD4BF")
+                    theme.accentColor
             ));
             for (ClipboardItem item : pinnedItems) {
                 itemsContainer.addView(createClipboardItemCard(item));
@@ -243,7 +284,7 @@ public class ClipboardPanelView extends LinearLayout {
         if (!recentItems.isEmpty()) {
             itemsContainer.addView(createSectionHeader(
                     getContext().getString(R.string.clipboard_section_recent),
-                    Color.parseColor("#FF94A3B8")
+                    theme.keyHintColor
             ));
             for (ClipboardItem item : recentItems) {
                 itemsContainer.addView(createClipboardItemCard(item));
@@ -251,7 +292,7 @@ public class ClipboardPanelView extends LinearLayout {
         } else if (!pinnedItems.isEmpty()) {
             TextView noRecent = new TextView(getContext());
             noRecent.setText(R.string.clipboard_recent_empty);
-            noRecent.setTextColor(Color.parseColor("#FF64748B"));
+            noRecent.setTextColor(theme.keyHintColor);
             noRecent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             noRecent.setPadding(dp(8), dp(8), dp(8), dp(8));
             itemsContainer.addView(noRecent);
@@ -285,7 +326,7 @@ public class ClipboardPanelView extends LinearLayout {
 
         TextView tv = new TextView(getContext());
         tv.setText(item.text);
-        tv.setTextColor(Color.parseColor("#FFF1F5F9"));
+        tv.setTextColor(theme.keyTextColor);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tv.setMaxLines(2);
         tv.setEllipsize(TextUtils.TruncateAt.END);
@@ -333,12 +374,18 @@ public class ClipboardPanelView extends LinearLayout {
     }
 
     private Drawable createItemBackground(boolean pinned) {
+        int baseColor = pinned ? theme.keySpecialColor : theme.keyNormalColor;
+        int fill = KeyboardTheme.applyOpacity(baseColor, keyOpacityPercent);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dp(10));
-        bg.setColor(Color.parseColor(pinned ? "#FF1E2D36" : "#FF242A35"));
-        bg.setStroke(dp(1), Color.parseColor(pinned ? "#FF2DD4BF" : "#22FFFFFF"));
-        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#332DD4BF")), bg, bg);
+        bg.setCornerRadius(dp(Math.min(16, cornerRadiusDp)));
+        bg.setColor(fill);
+        if (pinned) {
+            bg.setStroke(dp(1), theme.accentColor);
+        } else if (borderEnabled) {
+            bg.setStroke(dp(1), theme.keyBorderColor);
+        }
+        return new RippleDrawable(ColorStateList.valueOf(KeyboardTheme.rippleColor(theme)), bg, bg);
     }
 
     private Drawable createRippleRect(int color, int radiusPx) {
