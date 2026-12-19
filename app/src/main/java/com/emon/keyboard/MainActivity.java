@@ -56,7 +56,10 @@ public class MainActivity extends Activity {
     private LinearLayout updateBannerView;
     private TextView tvUpdateBannerText;
     private Button btnCheckUpdate;
+    private Button btnDownloadApk;
+    private TextView tvVersionComparison;
     private TextView tvUpdateStatus;
+    private TextView tvUpdateErrorDetail;
     private UpdateChecker.ReleaseInfo latestAvailableUpdate;
 
     private int colorBg;
@@ -583,12 +586,28 @@ public class MainActivity extends Activity {
         headerRow.addView(tvVersionBadge);
         card.addView(headerRow);
 
+        tvVersionComparison = new TextView(this);
+        tvVersionComparison.setText(getString(R.string.version_current_only_format, BuildConfig.VERSION_NAME));
+        tvVersionComparison.setTextColor(colorTextSecondary);
+        tvVersionComparison.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvVersionComparison.setPadding(0, dp(8), 0, dp(2));
+        card.addView(tvVersionComparison);
+
         tvUpdateStatus = new TextView(this);
         tvUpdateStatus.setTextColor(colorTextSecondary);
         tvUpdateStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvUpdateStatus.setPadding(0, dp(8), 0, dp(12));
+        tvUpdateStatus.setPadding(0, dp(6), 0, dp(4));
         tvUpdateStatus.setVisibility(View.GONE);
         card.addView(tvUpdateStatus);
+
+        tvUpdateErrorDetail = new TextView(this);
+        tvUpdateErrorDetail.setTextColor(Color.parseColor("#FF94A3B8"));
+        tvUpdateErrorDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvUpdateErrorDetail.setTypeface(Typeface.MONOSPACE);
+        tvUpdateErrorDetail.setTextIsSelectable(true);
+        tvUpdateErrorDetail.setPadding(0, dp(2), 0, dp(6));
+        tvUpdateErrorDetail.setVisibility(View.GONE);
+        card.addView(tvUpdateErrorDetail);
 
         btnCheckUpdate = createPrimaryButton(getString(R.string.btn_check_update));
         btnCheckUpdate.setOnClickListener(v -> performUpdateCheck(false));
@@ -599,7 +618,26 @@ public class MainActivity extends Activity {
         btnLp.setMargins(0, dp(12), 0, 0);
         card.addView(btnCheckUpdate, btnLp);
 
+        // Always visible direct APK download button (works even offline/on API error)
+        btnDownloadApk = createSecondaryButton(getString(R.string.btn_download_latest_apk));
+        btnDownloadApk.setOnClickListener(v -> openDirectApkDownload());
+        LinearLayout.LayoutParams dlBtnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        dlBtnLp.setMargins(0, dp(10), 0, 0);
+        card.addView(btnDownloadApk, dlBtnLp);
+
         return card;
+    }
+
+    private void openDirectApkDownload() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateChecker.DIRECT_APK_DOWNLOAD_URL));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
     }
 
     private void maybeShowWhatsNewOnFirstOpen() {
@@ -642,6 +680,10 @@ public class MainActivity extends Activity {
                 tvUpdateStatus.setTextColor(colorTextSecondary);
                 tvUpdateStatus.setVisibility(View.VISIBLE);
             }
+            if (tvUpdateErrorDetail != null) {
+                tvUpdateErrorDetail.setText("");
+                tvUpdateErrorDetail.setVisibility(View.GONE);
+            }
         }
 
         UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME, new UpdateChecker.Callback() {
@@ -654,6 +696,18 @@ public class MainActivity extends Activity {
                     btnCheckUpdate.setEnabled(true);
                     btnCheckUpdate.setText(R.string.btn_check_update);
                 }
+                if (tvUpdateErrorDetail != null && !silent) {
+                    tvUpdateErrorDetail.setText("");
+                    tvUpdateErrorDetail.setVisibility(View.GONE);
+                }
+
+                if (tvVersionComparison != null && info.versionName != null && !info.versionName.trim().isEmpty()) {
+                    tvVersionComparison.setText(getString(
+                            R.string.version_comparison_format,
+                            BuildConfig.VERSION_NAME,
+                            info.versionName.trim()
+                    ));
+                }
 
                 if (info.isNewer) {
                     latestAvailableUpdate = info;
@@ -662,31 +716,46 @@ public class MainActivity extends Activity {
                                 + " (v" + info.versionName + ")");
                         updateBannerView.setVisibility(View.VISIBLE);
                     }
+                    if (tvUpdateStatus != null) {
+                        tvUpdateStatus.setText(R.string.update_dialog_title);
+                        tvUpdateStatus.setTextColor(colorTeal);
+                        tvUpdateStatus.setVisibility(View.VISIBLE);
+                    }
+                    if (btnDownloadApk != null) {
+                        btnDownloadApk.setText(R.string.btn_download_new_version);
+                        btnDownloadApk.setVisibility(View.VISIBLE);
+                    }
                     if (!silent) {
-                        if (tvUpdateStatus != null) {
-                            tvUpdateStatus.setText(R.string.update_banner_available);
-                            tvUpdateStatus.setTextColor(colorTeal);
-                            tvUpdateStatus.setVisibility(View.VISIBLE);
-                        }
                         showUpdateAvailableDialog(info);
                     }
-                } else if (!silent) {
+                } else {
                     if (updateBannerView != null) {
                         updateBannerView.setVisibility(View.GONE);
                     }
-                    if (tvUpdateStatus != null) {
-                        tvUpdateStatus.setText(R.string.update_up_to_date);
-                        tvUpdateStatus.setTextColor(colorEmerald);
-                        tvUpdateStatus.setVisibility(View.VISIBLE);
+                    if (btnDownloadApk != null) {
+                        btnDownloadApk.setText(R.string.btn_download_latest_apk);
+                        btnDownloadApk.setVisibility(View.VISIBLE);
                     }
-                    Toast.makeText(MainActivity.this, R.string.update_up_to_date, Toast.LENGTH_LONG).show();
+                    if (!silent) {
+                        if (tvUpdateStatus != null) {
+                            tvUpdateStatus.setText(R.string.update_up_to_date);
+                            tvUpdateStatus.setTextColor(colorEmerald);
+                            tvUpdateStatus.setVisibility(View.VISIBLE);
+                        }
+                        Toast.makeText(MainActivity.this, R.string.update_up_to_date, Toast.LENGTH_LONG).show();
+                    }
                 }
             }
 
             @Override
             public void onError(String message) {
+                android.util.Log.e("EMON_UPDATE", "Update check failed (silent=" + silent + "): " + message);
                 if (isFinishing() || isDestroyed()) {
                     return;
+                }
+                // Always keep the direct download button visible and functional even on error.
+                if (btnDownloadApk != null) {
+                    btnDownloadApk.setVisibility(View.VISIBLE);
                 }
                 if (!silent) {
                     if (btnCheckUpdate != null) {
@@ -698,7 +767,14 @@ public class MainActivity extends Activity {
                         tvUpdateStatus.setTextColor(colorAmber);
                         tvUpdateStatus.setVisibility(View.VISIBLE);
                     }
-                    Toast.makeText(MainActivity.this, R.string.update_check_failed, Toast.LENGTH_LONG).show();
+                    if (tvUpdateErrorDetail != null) {
+                        String reason = (message != null && !message.trim().isEmpty()) ? message.trim() : "Unknown error";
+                        tvUpdateErrorDetail.setText("Error: " + reason);
+                        tvUpdateErrorDetail.setVisibility(View.VISIBLE);
+                    }
+                    String toastMsg = getString(R.string.update_check_failed)
+                            + (message != null && !message.trim().isEmpty() ? "\n" + message.trim() : "");
+                    Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_LONG).show();
                 }
             }
         });

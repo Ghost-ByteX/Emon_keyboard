@@ -63,7 +63,11 @@
 
     <string name="update_section_title">অ্যাপ ভার্সন ও আপডেট</string>
     <string name="version_label_format">Version %1$s</string>
+    <string name="version_current_only_format">তোমার ভার্সন: %1$s</string>
+    <string name="version_comparison_format">তোমার ভার্সন: %1$s | সর্বশেষ: %2$s</string>
     <string name="btn_check_update">আপডেট চেক করো</string>
+    <string name="btn_download_latest_apk">সর্বশেষ APK ডাউনলোড করো</string>
+    <string name="btn_download_new_version">নতুন ভার্সন ডাউনলোড করো</string>
     <string name="update_checking">আপডেট চেক করা হচ্ছে...</string>
     <string name="update_banner_available">নতুন আপডেট পাওয়া গেছে</string>
     <string name="update_dialog_title">নতুন আপডেট আছে!</string>
@@ -71,7 +75,7 @@
     <string name="update_btn_download">Download</string>
     <string name="update_btn_later">পরে</string>
     <string name="update_up_to_date">তুমি সর্বশেষ ভার্সন ব্যবহার করছো</string>
-    <string name="update_check_failed">আপডেট চেক করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করো।</string>
+    <string name="update_check_failed">আপডেট চেক করা যায়নি। নিচের কারণটি দেখুন:</string>
 
     <string name="privacy_badge">🔒 প্রাইভেসি</string>
     <string name="privacy_title">প্রাইভেসি ও নিরাপত্তা</string>
