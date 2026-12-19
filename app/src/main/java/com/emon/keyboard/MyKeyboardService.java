@@ -66,6 +66,7 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isClipboardPanel = false;
 
     private boolean hapticEnabled = true;
+    private boolean showNumberRow = KeyboardPrefs.DEFAULT_SHOW_NUMBER_ROW;
     private int heightPercent = KeyboardPrefs.DEFAULT_HEIGHT_PERCENT;
     private int keySizePercent = KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT;
     private int bottomPaddingDp = KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP;
@@ -131,7 +132,8 @@ public class MyKeyboardService extends InputMethodService {
                     hapticEnabled = prefs.getBoolean(KeyboardPrefs.KEY_HAPTIC_ENABLED, true);
                 } else if (KeyboardPrefs.KEY_HEIGHT_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_SIZE_PERCENT.equals(key)
-                        || KeyboardPrefs.KEY_BOTTOM_PADDING_DP.equals(key)) {
+                        || KeyboardPrefs.KEY_BOTTOM_PADDING_DP.equals(key)
+                        || KeyboardPrefs.KEY_SHOW_NUMBER_ROW.equals(key)) {
                     repeatHandler.post(() -> {
                         loadSizePrefs();
                         applyRootBottomPadding();
@@ -241,6 +243,7 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void loadSizePrefs() {
+        showNumberRow = KeyboardPrefs.isShowNumberRow(this);
         heightPercent = KeyboardPrefs.getHeightPercent(this);
         keySizePercent = KeyboardPrefs.getKeySizePercent(this);
         bottomPaddingDp = KeyboardPrefs.getBottomPaddingDp(this);
@@ -1037,7 +1040,9 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void buildQwertyLayout(boolean isAvro) {
-        keysContainer.addView(createDigitsRowForMode(42, 16, true));
+        if (showNumberRow) {
+            keysContainer.addView(createDigitsRowForMode(42, 16, true));
+        }
         keysContainer.addView(createHintedLetterRow(
                 KeyboardLayouts.EN_ROW_1_LOWER,
                 KeyboardLayouts.EN_ROW_1_UPPER,
@@ -1060,7 +1065,9 @@ public class MyKeyboardService extends InputMethodService {
             keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_2, null, 46, 17, false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.BN_P1_ROW_3, null, false));
         } else {
-            keysContainer.addView(createBanglaDigitsRow(42, 16));
+            if (showNumberRow) {
+                keysContainer.addView(createBanglaDigitsRow(42, 16));
+            }
             keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_1, null, 46, 17, false, false));
             keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_2, null, 46, 17, false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.BN_P2_ROW_3, null, false));

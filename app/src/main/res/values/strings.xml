@@ -37,6 +37,8 @@
     <string name="settings_card_title">কীবোর্ড সেটিংস</string>
     <string name="setting_haptic_title">কী-প্রেস ভাইব্রেশন</string>
     <string name="setting_haptic_desc">প্রতিটি কী চাপলে হালকা ভাইব্রেশন অনুভূত হবে</string>
+    <string name="setting_number_row_title">সংখ্যার লাইন দেখাও</string>
+    <string name="setting_number_row_desc">বন্ধ থাকলে q-p কী ধরে রেখে বা ?123 নামপ্যাডে সংখ্যা লিখুন</string>
     <string name="setting_height_title">কীবোর্ডের উচ্চতা</string>
     <string name="setting_key_size_title">কী-এর আকার</string>
     <string name="setting_bottom_padding_title">নিচের ফাঁকা জায়গা (প্যাডিং)</string>

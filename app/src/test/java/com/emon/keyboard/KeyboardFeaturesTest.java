@@ -388,4 +388,25 @@ public class KeyboardFeaturesTest {
         assertFalse(KeyboardBackgroundHelper.hasOriginalPhotoFile(context));
         assertFalse(KeyboardBackgroundHelper.hasSavedPhoto(context));
     }
+
+    @Test
+    public void showNumberRowPrefDefaultsOnAndToggleUpdatesPrefs() {
+        KeyboardPrefs.getPrefs(context).edit().remove(KeyboardPrefs.KEY_SHOW_NUMBER_ROW).commit();
+        assertTrue(KeyboardPrefs.isShowNumberRow(context));
+
+        MainActivity activity = org.robolectric.Robolectric.buildActivity(MainActivity.class)
+                .create().start().resume().get();
+        android.view.View decor = activity.getWindow().getDecorView();
+        android.widget.Switch toggle = decor.findViewWithTag("toggle_number_row_switch");
+        org.junit.Assert.assertNotNull(toggle);
+        assertTrue(toggle.isChecked());
+
+        toggle.performClick();
+        assertFalse(toggle.isChecked());
+        assertFalse(KeyboardPrefs.isShowNumberRow(context));
+
+        toggle.performClick();
+        assertTrue(toggle.isChecked());
+        assertTrue(KeyboardPrefs.isShowNumberRow(context));
+    }
 }

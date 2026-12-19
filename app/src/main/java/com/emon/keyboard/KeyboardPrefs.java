@@ -17,6 +17,7 @@ public final class KeyboardPrefs {
 
     public static final String PREFS_NAME = "emon_keyboard_prefs";
     public static final String KEY_HAPTIC_ENABLED = "haptic_enabled";
+    public static final String KEY_SHOW_NUMBER_ROW = "kb_show_number_row";
 
     public static final String KEY_HEIGHT_PERCENT = "kb_height_percent";
     public static final String KEY_SIZE_PERCENT = "kb_key_size_percent";
@@ -68,6 +69,7 @@ public final class KeyboardPrefs {
     public static final int MAX_CORNER_RADIUS_DP = 24;
 
     public static final boolean DEFAULT_BORDER_ENABLED = true;
+    public static final boolean DEFAULT_SHOW_NUMBER_ROW = true;
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
     public static final int MAX_RECENT_EMOJIS = 32;
@@ -97,6 +99,14 @@ public final class KeyboardPrefs {
 
     public static void setHapticEnabled(Context context, boolean enabled) {
         getPrefs(context).edit().putBoolean(KEY_HAPTIC_ENABLED, enabled).apply();
+    }
+
+    public static boolean isShowNumberRow(Context context) {
+        return getPrefs(context).getBoolean(KEY_SHOW_NUMBER_ROW, DEFAULT_SHOW_NUMBER_ROW);
+    }
+
+    public static void setShowNumberRow(Context context, boolean show) {
+        getPrefs(context).edit().putBoolean(KEY_SHOW_NUMBER_ROW, show).commit();
     }
 
     public static int getHeightPercent(Context context) {

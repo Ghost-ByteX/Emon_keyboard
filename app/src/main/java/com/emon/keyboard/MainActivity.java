@@ -505,6 +505,66 @@ public class MainActivity extends Activity {
         row.setOnClickListener(v -> hapticSwitch.toggle());
         card.addView(row);
 
+        // Divider before Show number row toggle
+        View numberRowDivider = new View(this);
+        numberRowDivider.setBackgroundColor(colorCardBorder);
+        LinearLayout.LayoutParams numDivLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+        );
+        numDivLp.setMargins(0, dp(12), 0, dp(12));
+        card.addView(numberRowDivider, numDivLp);
+
+        // Show number row toggle (default ON)
+        LinearLayout numRowToggle = new LinearLayout(this);
+        numRowToggle.setOrientation(LinearLayout.HORIZONTAL);
+        numRowToggle.setGravity(Gravity.CENTER_VERTICAL);
+        numRowToggle.setMinimumHeight(dp(48));
+
+        LinearLayout numLabelsCol = new LinearLayout(this);
+        numLabelsCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvNumTitle = new TextView(this);
+        tvNumTitle.setText(R.string.setting_number_row_title);
+        tvNumTitle.setTextColor(colorTextPrimary);
+        tvNumTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvNumTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        numLabelsCol.addView(tvNumTitle);
+
+        TextView tvNumDesc = new TextView(this);
+        tvNumDesc.setText(R.string.setting_number_row_desc);
+        tvNumDesc.setTextColor(colorTextSecondary);
+        tvNumDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvNumDesc.setPadding(0, dp(2), 0, 0);
+        numLabelsCol.addView(tvNumDesc);
+
+        LinearLayout.LayoutParams numLabelsLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        numLabelsLp.setMargins(0, 0, dp(12), 0);
+        numRowToggle.addView(numLabelsCol, numLabelsLp);
+
+        Switch numberRowSwitch = new Switch(this);
+        numberRowSwitch.setTag("toggle_number_row_switch");
+        numberRowSwitch.setChecked(KeyboardPrefs.isShowNumberRow(this));
+        numberRowSwitch.setMinWidth(dp(48));
+        numberRowSwitch.setMinHeight(dp(48));
+        numberRowSwitch.setThumbTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{colorTeal, Color.parseColor("#FF94A3B8")}
+        ));
+        numberRowSwitch.setTrackTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{Color.parseColor("#552DD4BF"), Color.parseColor("#FF334155")}
+        ));
+        numberRowSwitch.setContentDescription(getString(R.string.setting_number_row_title));
+        numberRowSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                KeyboardPrefs.setShowNumberRow(this, isChecked)
+        );
+        numRowToggle.addView(numberRowSwitch);
+
+        numRowToggle.setOnClickListener(v -> numberRowSwitch.toggle());
+        card.addView(numRowToggle);
+
         // Divider before size customization sliders
         View divider = new View(this);
         divider.setBackgroundColor(colorCardBorder);
