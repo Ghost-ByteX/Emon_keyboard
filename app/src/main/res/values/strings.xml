@@ -59,7 +59,7 @@
     <string name="btn_whats_new">What\'s New</string>
     <string name="whats_new_title">নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
-    <string name="whats_new_features">• নতুন থিম গ্যালারি: ৮টি রেডি থিম (Dark Teal, AMOLED Black, Light White, Purple Night, Blue Ocean, Pink Rose, Green Forest, Orange Sunset)\n• নিজের ছবি ব্যাকগ্রাউন্ড হিসেবে দেওয়ার সুবিধা (Photo Picker — কোনো Storage পারমিশন নেই)\n• ব্যাকগ্রাউন্ড ব্লার, ডার্কনেস ওভারলে, কী ট্রান্সপারেন্সি, কর্নার রেডিয়াস ও বর্ডার টগল\n• ?123-এ দ্বিতীয় সিম্বল পেজ (=\\&lt;) ও আরও বাংলা চিহ্ন: ৳ ৷ ঃ ং ঁ ৎ ড় ঢ় য়\n• Avro মোডে সাজেশন বারের প্রথম অপশনে ইংরেজি শব্দ ও মোড অনুযায়ী স্বয়ংক্রিয় সংখ্যা</string>
+    <string name="whats_new_features">• নতুন ম্যানুয়াল ছবি ক্রপ সিস্টেম: গ্যালারি থেকে ছবি বাছাই করলেই কীবোর্ডের অনুপাতে ক্রপ স্ক্রিন খুলবে\n• ছবি ড্র্যাগ করে সরান ও দুই আঙুলে জুম করে পছন্দমতো ফ্রেম ঠিক করুন\n• ক্রপ স্ক্রিনে কীবোর্ড কী প্রিভিউ দেখে নিন ফাইনাল লুক কেমন হবে\n• \"আবার ক্রপ করো\" বাটন দিয়ে গ্যালারি ছাড়াই একই ছবি আবার ক্রপ করা যাবে\n• ক্রপ করা ছবি অ্যাপের ভেতরেই সেভ থাকে, রিস্টার্টের পরেও হারায় না</string>
 
     <string name="update_section_title">অ্যাপ ভার্সন ও আপডেট</string>
     <string name="version_label_format">Version %1$s</string>
@@ -97,11 +97,13 @@
     <string name="theme_section_title">থিম</string>
     <string name="theme_screen_title">থিম ও স্টাইল</string>
     <string name="btn_open_themes">থিম ও ছবি পরিবর্তন করুন</string>
+    <string name="btn_edit_theme">থিম এডিট করো</string>
     <string name="theme_summary_with_photo">%1$s • কাস্টম ছবি</string>
     <string name="theme_preview_label">লাইভ প্রিভিউ</string>
     <string name="theme_gallery_title">থিম গ্যালারি</string>
     <string name="theme_gallery_desc">যেকোনো থিমে ট্যাপ করলেই সাথে সাথে কীবোর্ডে প্রযোজ্য হবে</string>
     <string name="theme_photo_title">কাস্টম ছবি ব্যাকগ্রাউন্ড</string>
+    <string name="theme_photo_badge_active">সক্রিয়</string>
     <string name="theme_photo_none">গ্যালারি থেকে নিজের ছবি বেছে নিন (কোনো Storage পারমিশন লাগে না)</string>
     <string name="theme_photo_active">কাস্টম ছবি ব্যাকগ্রাউন্ড চালু আছে</string>
     <string name="theme_photo_loading">ছবি প্রস্তুত করা হচ্ছে...</string>
@@ -109,7 +111,17 @@
     <string name="theme_photo_removed">ছবি মুছে থিম রঙে ফিরে যাওয়া হয়েছে</string>
     <string name="theme_photo_pick_error">ছবি নেওয়া যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।</string>
     <string name="btn_pick_custom_photo">নিজের ছবি দাও</string>
-    <string name="btn_remove_custom_photo">ছবি মুছুন</string>
+    <string name="btn_change_custom_photo">ছবি বদলাও</string>
+    <string name="btn_remove_custom_photo">ছবি মুছে ফেলো</string>
+    <string name="btn_reapply_custom_photo">আগের ছবি ব্যবহার করো</string>
+    <string name="btn_recrop_photo">আবার ক্রপ করো</string>
+    <string name="crop_screen_title">ছবি ক্রপ করো</string>
+    <string name="crop_hint">ড্র্যাগ করে সরান • দুই আঙুলে জুম ইন/আউট করুন</string>
+    <string name="btn_crop_reset">রিসেট</string>
+    <string name="btn_crop_cancel">বাতিল</string>
+    <string name="btn_crop_apply">ক্রপ করে সেট করো</string>
+    <string name="crop_saving">সেভ হচ্ছে...</string>
+    <string name="crop_error">ছবি লোড বা ক্রপ করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।</string>
     <string name="theme_slider_blur">ব্যাকগ্রাউন্ড ব্লার (Blur)</string>
     <string name="theme_slider_darkness">ব্যাকগ্রাউন্ড ডার্কনেস (Overlay)</string>
     <string name="theme_slider_transparency">কী ট্রান্সপারেন্সি</string>

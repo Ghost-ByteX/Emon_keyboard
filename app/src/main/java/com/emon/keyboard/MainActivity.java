@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private UpdateChecker.ReleaseInfo latestAvailableUpdate;
     private TextView tvActiveThemeName;
     private View viewActiveThemeSwatch;
+    private TextView tvTopActiveThemeName;
+    private View viewTopActiveThemeSwatch;
 
     private int colorBg;
     private int colorCard;
@@ -148,6 +150,7 @@ public class MainActivity extends Activity {
         contentColumn.addView(buildHeroHeader());
         contentColumn.addView(buildUpdateBanner());
         contentColumn.addView(buildStatusCard());
+        contentColumn.addView(buildQuickThemeCard());
         contentColumn.addView(buildStep1Card());
         contentColumn.addView(buildStep2Card());
         contentColumn.addView(buildTestTypingCard());
@@ -243,6 +246,52 @@ public class MainActivity extends Activity {
         row2.addView(tvActiveStatus);
         card.addView(row2);
 
+        return card;
+    }
+
+    private View buildQuickThemeCard() {
+        LinearLayout card = createCard();
+
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        viewTopActiveThemeSwatch = new View(this);
+        LinearLayout.LayoutParams swatchLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        swatchLp.setMargins(0, 0, dp(12), 0);
+        headerRow.addView(viewTopActiveThemeSwatch, swatchLp);
+
+        LinearLayout labelsCol = new LinearLayout(this);
+        labelsCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.theme_section_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        labelsCol.addView(title);
+
+        tvTopActiveThemeName = new TextView(this);
+        tvTopActiveThemeName.setTextColor(colorTextSecondary);
+        tvTopActiveThemeName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        labelsCol.addView(tvTopActiveThemeName);
+
+        headerRow.addView(labelsCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+        card.addView(headerRow);
+
+        Button btnEditTheme = createPrimaryButton(getString(R.string.btn_edit_theme));
+        btnEditTheme.setTag("main_edit_theme_button");
+        btnEditTheme.setOnClickListener(v -> startActivity(new Intent(this, ThemeSettingsActivity.class)));
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        btnLp.setMargins(0, dp(12), 0, 0);
+        card.addView(btnEditTheme, btnLp);
+
+        refreshActiveThemeSummary();
         return card;
     }
 
@@ -413,7 +462,7 @@ public class MainActivity extends Activity {
         ));
         themeBox.addView(themeHeaderRow);
 
-        Button btnOpenThemes = createPrimaryButton(getString(R.string.btn_open_themes));
+        Button btnOpenThemes = createPrimaryButton(getString(R.string.btn_edit_theme));
         btnOpenThemes.setTag("open_themes_button");
         btnOpenThemes.setOnClickListener(v -> startActivity(new Intent(this, ThemeSettingsActivity.class)));
         LinearLayout.LayoutParams themeBtnLp = new LinearLayout.LayoutParams(
@@ -577,10 +626,14 @@ public class MainActivity extends Activity {
     private void refreshActiveThemeSummary() {
         KeyboardTheme active = KeyboardPrefs.getActiveTheme(this);
         boolean hasPhoto = KeyboardBackgroundHelper.hasSavedPhoto(this);
+        String summaryText = hasPhoto
+                ? getString(R.string.theme_summary_with_photo, active.displayName)
+                : active.displayName;
         if (tvActiveThemeName != null) {
-            tvActiveThemeName.setText(hasPhoto
-                    ? getString(R.string.theme_summary_with_photo, active.displayName)
-                    : active.displayName);
+            tvActiveThemeName.setText(summaryText);
+        }
+        if (tvTopActiveThemeName != null) {
+            tvTopActiveThemeName.setText(summaryText);
         }
         if (viewActiveThemeSwatch != null) {
             GradientDrawable swatch = new GradientDrawable();
@@ -588,6 +641,13 @@ public class MainActivity extends Activity {
             swatch.setColor(active.accentColor);
             swatch.setStroke(dp(2), active.bgColor);
             viewActiveThemeSwatch.setBackground(swatch);
+        }
+        if (viewTopActiveThemeSwatch != null) {
+            GradientDrawable topSwatch = new GradientDrawable();
+            topSwatch.setShape(GradientDrawable.OVAL);
+            topSwatch.setColor(active.accentColor);
+            topSwatch.setStroke(dp(2), active.bgColor);
+            viewTopActiveThemeSwatch.setBackground(topSwatch);
         }
     }
 

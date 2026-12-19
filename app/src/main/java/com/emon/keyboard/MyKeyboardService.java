@@ -24,7 +24,6 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
@@ -90,9 +89,7 @@ public class MyKeyboardService extends InputMethodService {
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener =
             this::captureCurrentClipboardItem;
 
-    private FrameLayout rootFrame;
-    private ImageView bgPhotoImageView;
-    private View bgScrimOverlay;
+    private KeyboardBackgroundContainer rootFrame;
     private LinearLayout rootContainer;
     private LinearLayout toolbarLayout;
     private View toolbarDividerView;
@@ -135,15 +132,19 @@ public class MyKeyboardService extends InputMethodService {
                 } else if (KeyboardPrefs.KEY_HEIGHT_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_SIZE_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_BOTTOM_PADDING_DP.equals(key)) {
-                    loadSizePrefs();
-                    applyRootBottomPadding();
-                    if (rootContainer != null) {
-                        rebuildKeyboardBody();
-                        applyPanelHeights();
-                    }
+                    repeatHandler.post(() -> {
+                        loadSizePrefs();
+                        applyRootBottomPadding();
+                        if (rootContainer != null) {
+                            rebuildKeyboardBody();
+                            applyPanelHeights();
+                        }
+                    });
                 } else if (KeyboardPrefs.isThemePrefKey(key)) {
-                    loadThemePrefs();
-                    applyThemeToAllViews();
+                    repeatHandler.post(() -> {
+                        loadThemePrefs();
+                        applyThemeToAllViews();
+                    });
                 }
             };
 
@@ -263,27 +264,16 @@ public class MyKeyboardService extends InputMethodService {
         rootFrame.setBackgroundColor(activeTheme.bgColor);
         rootContainer.setBackgroundColor(Color.TRANSPARENT);
 
-        if (bgPhotoImageView != null && bgScrimOverlay != null) {
-            if (hasPhotoBg) {
-                Bitmap bmp = KeyboardBackgroundHelper.loadBackgroundBitmap(this, bgBlurRadius);
-                if (bmp != null) {
-                    bgPhotoImageView.setImageBitmap(bmp);
-                    bgPhotoImageView.setVisibility(View.VISIBLE);
-                    bgScrimOverlay.setBackgroundColor(
-                            KeyboardBackgroundHelper.createDarknessOverlayColor(bgDarknessPercent)
-                    );
-                    bgScrimOverlay.setVisibility(View.VISIBLE);
-                } else {
-                    hasPhotoBg = false;
-                    bgPhotoImageView.setImageDrawable(null);
-                    bgPhotoImageView.setVisibility(View.GONE);
-                    bgScrimOverlay.setVisibility(View.GONE);
-                }
+        if (hasPhotoBg) {
+            Bitmap bmp = KeyboardBackgroundHelper.loadBackgroundBitmap(this, bgBlurRadius);
+            if (bmp != null) {
+                rootFrame.applyBackgroundPhoto(bmp, bgDarknessPercent);
             } else {
-                bgPhotoImageView.setImageDrawable(null);
-                bgPhotoImageView.setVisibility(View.GONE);
-                bgScrimOverlay.setVisibility(View.GONE);
+                hasPhotoBg = false;
+                rootFrame.clearBackgroundPhoto();
             }
+        } else {
+            rootFrame.clearBackgroundPhoto();
         }
 
         if (toolbarLayout != null) {
@@ -345,38 +335,25 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     @Override
+    public boolean onEvaluateFullscreenMode() {
+        return false;
+    }
+
+    @Override
     public View onCreateInputView() {
         loadThemePrefs();
 
-        rootFrame = new FrameLayout(this);
+        rootFrame = new KeyboardBackgroundContainer(this);
         rootFrame.setBackgroundColor(activeTheme.bgColor);
         rootFrame.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        bgPhotoImageView = new ImageView(this);
-        bgPhotoImageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bgPhotoImageView.setVisibility(View.GONE);
-        rootFrame.addView(bgPhotoImageView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        bgScrimOverlay = new View(this);
-        bgScrimOverlay.setVisibility(View.GONE);
-        rootFrame.addView(bgScrimOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
         rootContainer = new LinearLayout(this);
         rootContainer.setOrientation(LinearLayout.VERTICAL);
         rootContainer.setBackgroundColor(Color.TRANSPARENT);
-        rootFrame.addView(rootContainer, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        rootFrame.setContentView(rootContainer);
 
         ViewCompat.setOnApplyWindowInsetsListener(rootFrame, (v, insets) -> {
             lastNavBarBottomInsetPx = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;

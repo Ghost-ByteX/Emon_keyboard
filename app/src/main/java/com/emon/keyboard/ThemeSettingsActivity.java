@@ -19,7 +19,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -47,6 +46,7 @@ import java.util.concurrent.Executors;
 public class ThemeSettingsActivity extends Activity {
 
     private static final int REQ_PICK_PHOTO = 4101;
+    private static final int REQ_CROP_PHOTO = 4102;
 
     private int colorBg;
     private int colorCard;
@@ -58,9 +58,7 @@ public class ThemeSettingsActivity extends Activity {
     private final ExecutorService photoExecutor = Executors.newSingleThreadExecutor();
 
     // Live preview views
-    private FrameLayout previewRootFrame;
-    private ImageView previewBgImage;
-    private View previewScrimOverlay;
+    private KeyboardBackgroundContainer previewRootFrame;
     private LinearLayout previewToolbar;
     private View previewToolbarDivider;
     private LinearLayout previewSuggestionBar;
@@ -72,6 +70,10 @@ public class ThemeSettingsActivity extends Activity {
 
     // Photo & style controls
     private TextView tvPhotoStatus;
+    private TextView tvPhotoActiveBadge;
+    private Button btnPickPhoto;
+    private Button btnReapplyPhoto;
+    private Button btnRecropPhoto;
     private Button btnRemovePhoto;
     private SeekBar sbBlur;
     private TextView tvBlurValue;
@@ -111,6 +113,39 @@ public class ThemeSettingsActivity extends Activity {
 
         initColors();
         setContentView(buildContentView());
+        syncControlsFromPrefs();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        syncControlsFromPrefs();
+    }
+
+    private void syncControlsFromPrefs() {
+        if (sbBlur != null) {
+            int blur = KeyboardPrefs.getBgBlur(this);
+            sbBlur.setProgress(blur - KeyboardPrefs.MIN_BG_BLUR);
+            tvBlurValue.setText(String.valueOf(blur));
+        }
+        if (sbDarkness != null) {
+            int darkness = KeyboardPrefs.getBgDarkness(this);
+            sbDarkness.setProgress(darkness - KeyboardPrefs.MIN_BG_DARKNESS);
+            tvDarknessValue.setText(darkness + "%");
+        }
+        if (sbTransparency != null) {
+            int transparency = KeyboardPrefs.getKeyTransparencyPercent(this);
+            sbTransparency.setProgress(transparency - KeyboardPrefs.MIN_TRANSPARENCY_PERCENT);
+            tvTransparencyValue.setText(transparency + "%");
+        }
+        if (sbCornerRadius != null) {
+            int radius = KeyboardPrefs.getKeyCornerRadiusDp(this);
+            sbCornerRadius.setProgress(radius - KeyboardPrefs.MIN_CORNER_RADIUS_DP);
+            tvCornerRadiusValue.setText(radius + "dp");
+        }
+        if (swKeyBorder != null) {
+            swKeyBorder.setChecked(KeyboardPrefs.isKeyBorderEnabled(this));
+        }
         refreshThemeCardsSelection();
         refreshPhotoControls();
         refreshLivePreview();
@@ -261,28 +296,13 @@ public class ThemeSettingsActivity extends Activity {
     }
 
     private View buildLivePreviewKeyboard() {
-        previewRootFrame = new FrameLayout(this);
+        previewRootFrame = new KeyboardBackgroundContainer(this);
         previewRootFrame.setClipToOutline(true);
         GradientDrawable frameOutline = new GradientDrawable();
         frameOutline.setShape(GradientDrawable.RECTANGLE);
         frameOutline.setCornerRadius(dp(14));
         frameOutline.setColor(KeyboardTheme.DARK_TEAL.bgColor);
         previewRootFrame.setBackground(frameOutline);
-
-        previewBgImage = new ImageView(this);
-        previewBgImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        previewBgImage.setVisibility(View.GONE);
-        previewRootFrame.addView(previewBgImage, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
-
-        previewScrimOverlay = new View(this);
-        previewScrimOverlay.setVisibility(View.GONE);
-        previewRootFrame.addView(previewScrimOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
 
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
@@ -325,11 +345,7 @@ public class ThemeSettingsActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        previewRootFrame.addView(inner, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-
+        previewRootFrame.setContentView(inner);
         return previewRootFrame;
     }
 
@@ -352,22 +368,13 @@ public class ThemeSettingsActivity extends Activity {
         if (hasPhoto) {
             Bitmap bmp = KeyboardBackgroundHelper.loadBackgroundBitmap(this, blurRadius);
             if (bmp != null) {
-                previewBgImage.setImageBitmap(bmp);
-                previewBgImage.setVisibility(View.VISIBLE);
-                previewScrimOverlay.setBackgroundColor(
-                        KeyboardBackgroundHelper.createDarknessOverlayColor(darknessPercent)
-                );
-                previewScrimOverlay.setVisibility(View.VISIBLE);
+                previewRootFrame.applyBackgroundPhoto(bmp, darknessPercent);
             } else {
                 hasPhoto = false;
-                previewBgImage.setImageDrawable(null);
-                previewBgImage.setVisibility(View.GONE);
-                previewScrimOverlay.setVisibility(View.GONE);
+                previewRootFrame.clearBackgroundPhoto();
             }
         } else {
-            previewBgImage.setImageDrawable(null);
-            previewBgImage.setVisibility(View.GONE);
-            previewScrimOverlay.setVisibility(View.GONE);
+            previewRootFrame.clearBackgroundPhoto();
         }
 
         // Toolbar preview: [EN] [বাংলা] [Avro] [📋] [?123]
@@ -670,8 +677,10 @@ public class ThemeSettingsActivity extends Activity {
         tile.addView(labelRow);
 
         tile.setOnClickListener(v -> {
-            KeyboardPrefs.setThemeId(this, theme.id);
+            // Tapping any ready theme removes active photo and applies the theme immediately
+            KeyboardPrefs.applyThemeAndClearPhoto(this, theme.id);
             refreshThemeCardsSelection();
+            refreshPhotoControls();
             refreshLivePreview();
         });
 
@@ -681,13 +690,19 @@ public class ThemeSettingsActivity extends Activity {
 
     private void refreshThemeCardsSelection() {
         String activeId = KeyboardPrefs.getThemeId(this);
+        boolean photoActive = KeyboardBackgroundHelper.hasSavedPhoto(this);
         for (ThemeCardHolder holder : themeCardHolders) {
-            boolean isSelected = holder.theme.id.equals(activeId);
+            boolean isSelected = !photoActive && holder.theme.id.equals(activeId);
+            boolean isBaseThemeUnderPhoto = photoActive && holder.theme.id.equals(activeId);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.RECTANGLE);
             bg.setCornerRadius(dp(12));
             bg.setColor(isSelected ? Color.parseColor("#FF182438") : Color.parseColor("#FF0E1624"));
-            bg.setStroke(dp(isSelected ? 2 : 1), isSelected ? holder.theme.accentColor : colorCardBorder);
+            bg.setStroke(
+                    dp(isSelected ? 2 : 1),
+                    isSelected ? holder.theme.accentColor
+                            : (isBaseThemeUnderPhoto ? KeyboardTheme.applyOpacity(holder.theme.accentColor, 45) : colorCardBorder)
+            );
             holder.cardView.setBackground(new RippleDrawable(
                     ColorStateList.valueOf(KeyboardTheme.applyOpacity(holder.theme.accentColor, 28)),
                     bg,
@@ -700,17 +715,32 @@ public class ThemeSettingsActivity extends Activity {
     private View buildCustomPhotoCard() {
         LinearLayout card = createCard();
 
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView title = new TextView(this);
         title.setText(R.string.theme_photo_title);
         title.setTextColor(colorTextPrimary);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        card.addView(title);
+        headerRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        tvPhotoActiveBadge = new TextView(this);
+        tvPhotoActiveBadge.setText("✓ " + getString(R.string.theme_photo_badge_active));
+        tvPhotoActiveBadge.setTextColor(Color.parseColor("#FF0B111A"));
+        tvPhotoActiveBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvPhotoActiveBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        tvPhotoActiveBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
+        tvPhotoActiveBadge.setBackground(KeyboardTheme.createRoundedDrawable(colorTeal, Color.TRANSPARENT, 0, dp(10)));
+        tvPhotoActiveBadge.setVisibility(View.GONE);
+        headerRow.addView(tvPhotoActiveBadge);
+        card.addView(headerRow);
 
         tvPhotoStatus = new TextView(this);
         tvPhotoStatus.setTextColor(colorTextSecondary);
         tvPhotoStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvPhotoStatus.setPadding(0, dp(3), 0, dp(12));
+        tvPhotoStatus.setPadding(0, dp(4), 0, dp(12));
         card.addView(tvPhotoStatus);
 
         LinearLayout btnRow = new LinearLayout(this);
@@ -720,25 +750,61 @@ public class ThemeSettingsActivity extends Activity {
         );
         btnRowLp.setMargins(0, 0, 0, dp(10));
 
-        Button btnPick = createPrimaryButton(getString(R.string.btn_pick_custom_photo));
-        btnPick.setTag("pick_photo_button");
-        btnPick.setOnClickListener(v -> launchPhotoPicker());
-        LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f);
-        pickLp.setMargins(0, 0, dp(6), 0);
-        btnRow.addView(btnPick, pickLp);
+        btnPickPhoto = createPrimaryButton(getString(R.string.btn_pick_custom_photo));
+        btnPickPhoto.setTag("pick_photo_button");
+        btnPickPhoto.setOnClickListener(v -> launchPhotoPicker());
+        LinearLayout.LayoutParams pickLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f);
+        pickLp.setMargins(0, 0, dp(5), 0);
+        btnRow.addView(btnPickPhoto, pickLp);
 
         btnRemovePhoto = createSecondaryButton(getString(R.string.btn_remove_custom_photo));
         btnRemovePhoto.setTag("remove_photo_button");
         btnRemovePhoto.setOnClickListener(v -> {
             KeyboardBackgroundHelper.removeSavedPhoto(this);
+            refreshThemeCardsSelection();
             refreshPhotoControls();
             refreshLivePreview();
             Toast.makeText(this, R.string.theme_photo_removed, Toast.LENGTH_SHORT).show();
         });
         LinearLayout.LayoutParams rmLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        rmLp.setMargins(dp(6), 0, 0, 0);
+        rmLp.setMargins(dp(5), 0, 0, 0);
         btnRow.addView(btnRemovePhoto, rmLp);
         card.addView(btnRow, btnRowLp);
+
+        btnReapplyPhoto = createSecondaryButton(getString(R.string.btn_reapply_custom_photo));
+        btnReapplyPhoto.setTag("reapply_photo_button");
+        btnReapplyPhoto.setOnClickListener(v -> {
+            KeyboardPrefs.setBgPhotoEnabled(this, true);
+            if (KeyboardPrefs.getKeyTransparencyPercent(this) == 0) {
+                KeyboardPrefs.setKeyTransparencyPercent(this, 28);
+                if (sbTransparency != null) {
+                    sbTransparency.setProgress(28 - KeyboardPrefs.MIN_TRANSPARENCY_PERCENT);
+                }
+                if (tvTransparencyValue != null) {
+                    tvTransparencyValue.setText("28%");
+                }
+            }
+            refreshThemeCardsSelection();
+            refreshPhotoControls();
+            refreshLivePreview();
+            Toast.makeText(this, R.string.theme_photo_saved, Toast.LENGTH_SHORT).show();
+        });
+        LinearLayout.LayoutParams reapplyLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        reapplyLp.setMargins(0, 0, 0, dp(10));
+        btnReapplyPhoto.setVisibility(View.GONE);
+        card.addView(btnReapplyPhoto, reapplyLp);
+
+        btnRecropPhoto = createSecondaryButton(getString(R.string.btn_recrop_photo));
+        btnRecropPhoto.setTag("recrop_photo_button");
+        btnRecropPhoto.setOnClickListener(v -> openCropScreen(PhotoCropActivity.MODE_ORIGINAL));
+        LinearLayout.LayoutParams recropLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        recropLp.setMargins(0, 0, 0, dp(10));
+        btnRecropPhoto.setVisibility(View.GONE);
+        card.addView(btnRecropPhoto, recropLp);
 
         tvBlurValue = new TextView(this);
         sbBlur = createSlider(
@@ -789,17 +855,46 @@ public class ThemeSettingsActivity extends Activity {
     }
 
     private void refreshPhotoControls() {
-        boolean hasPhoto = KeyboardBackgroundHelper.hasSavedPhoto(this);
+        boolean photoActive = KeyboardBackgroundHelper.hasSavedPhoto(this);
+        boolean hasStoredFile = KeyboardBackgroundHelper.hasStoredPhotoFile(this);
+
+        if (tvPhotoActiveBadge != null) {
+            tvPhotoActiveBadge.setVisibility(photoActive ? View.VISIBLE : View.GONE);
+        }
         if (tvPhotoStatus != null) {
-            tvPhotoStatus.setText(hasPhoto
+            tvPhotoStatus.setText(photoActive
                     ? R.string.theme_photo_active
                     : R.string.theme_photo_none);
-            tvPhotoStatus.setTextColor(hasPhoto ? colorTeal : colorTextSecondary);
+            tvPhotoStatus.setTextColor(photoActive ? colorTeal : colorTextSecondary);
+        }
+        if (btnPickPhoto != null) {
+            btnPickPhoto.setText(photoActive
+                    ? R.string.btn_change_custom_photo
+                    : R.string.btn_pick_custom_photo);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btnPickPhoto.getLayoutParams();
+            if (lp != null) {
+                lp.setMargins(0, 0, photoActive ? dp(5) : 0, 0);
+                btnPickPhoto.setLayoutParams(lp);
+            }
         }
         if (btnRemovePhoto != null) {
-            btnRemovePhoto.setEnabled(hasPhoto);
-            btnRemovePhoto.setAlpha(hasPhoto ? 1f : 0.45f);
+            btnRemovePhoto.setVisibility(photoActive ? View.VISIBLE : View.GONE);
+            btnRemovePhoto.setEnabled(photoActive);
+            btnRemovePhoto.setAlpha(1f);
         }
+        if (btnReapplyPhoto != null) {
+            btnReapplyPhoto.setVisibility((!photoActive && hasStoredFile) ? View.VISIBLE : View.GONE);
+        }
+        if (btnRecropPhoto != null) {
+            boolean canRecrop = photoActive && (KeyboardBackgroundHelper.getRecropSourceFile(this) != null);
+            btnRecropPhoto.setVisibility(canRecrop ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void openCropScreen(String mode) {
+        Intent cropIntent = new Intent(this, PhotoCropActivity.class);
+        cropIntent.putExtra(PhotoCropActivity.EXTRA_SOURCE_MODE, mode);
+        startActivityForResult(cropIntent, REQ_CROP_PHOTO);
     }
 
     private void launchPhotoPicker() {
@@ -834,6 +929,13 @@ public class ThemeSettingsActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CROP_PHOTO) {
+            syncControlsFromPrefs();
+            if (resultCode == RESULT_OK) {
+                Toast.makeText(this, R.string.theme_photo_saved, Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (requestCode != REQ_PICK_PHOTO || resultCode != RESULT_OK || data == null) {
             return;
         }
@@ -848,27 +950,16 @@ public class ThemeSettingsActivity extends Activity {
         }
 
         photoExecutor.execute(() -> {
-            boolean ok = KeyboardBackgroundHelper.savePhotoFromUri(getApplicationContext(), pickedUri);
-            if (ok && KeyboardPrefs.getKeyTransparencyPercent(getApplicationContext()) == 0) {
-                // Slightly open key transparency on first photo so the background is immediately visible
-                KeyboardPrefs.setKeyTransparencyPercent(getApplicationContext(), 28);
-            }
+            boolean staged = KeyboardBackgroundHelper.savePendingPhotoFromUri(getApplicationContext(), pickedUri);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                if (ok) {
-                    int transparency = KeyboardPrefs.getKeyTransparencyPercent(this);
-                    if (sbTransparency != null) {
-                        sbTransparency.setProgress(transparency - KeyboardPrefs.MIN_TRANSPARENCY_PERCENT);
-                    }
-                    if (tvTransparencyValue != null) {
-                        tvTransparencyValue.setText(transparency + "%");
-                    }
+                if (staged) {
                     refreshPhotoControls();
-                    refreshLivePreview();
-                    Toast.makeText(this, R.string.theme_photo_saved, Toast.LENGTH_SHORT).show();
+                    openCropScreen(PhotoCropActivity.MODE_PENDING);
                 } else {
+                    refreshThemeCardsSelection();
                     refreshPhotoControls();
                     Toast.makeText(this, R.string.theme_photo_pick_error, Toast.LENGTH_LONG).show();
                 }

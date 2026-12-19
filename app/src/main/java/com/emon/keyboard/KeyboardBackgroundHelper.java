@@ -17,6 +17,9 @@ import java.io.InputStream;
 public final class KeyboardBackgroundHelper {
 
     public static final String BG_FILE_NAME = "keyboard_bg.jpg";
+    public static final String ORIGINAL_FILE_NAME = "keyboard_bg_original.jpg";
+    public static final String PENDING_FILE_NAME = "keyboard_bg_pending.jpg";
+    private static final int MAX_ORIGINAL_DIMENSION = 1600;
     private static final int MAX_SAVED_DIMENSION = 1080;
     private static final int BLUR_THUMB_WIDTH = 220;
 
@@ -30,25 +33,80 @@ public final class KeyboardBackgroundHelper {
         return new File(context.getApplicationContext().getFilesDir(), BG_FILE_NAME);
     }
 
-    public static boolean hasSavedPhoto(Context context) {
-        String path = KeyboardPrefs.getBgPhotoUri(context);
-        if (path == null || path.isEmpty()) {
-            return false;
-        }
+    public static File getOriginalPhotoFile(Context context) {
+        return new File(context.getApplicationContext().getFilesDir(), ORIGINAL_FILE_NAME);
+    }
+
+    public static File getPendingPhotoFile(Context context) {
+        return new File(context.getApplicationContext().getFilesDir(), PENDING_FILE_NAME);
+    }
+
+    public static boolean hasStoredPhotoFile(Context context) {
         File file = getBackgroundFile(context);
         return file.exists() && file.length() > 0;
     }
 
+    public static boolean hasOriginalPhotoFile(Context context) {
+        File file = getOriginalPhotoFile(context);
+        return file.exists() && file.length() > 0;
+    }
+
     /**
-     * Copies the picked photo URI into private app storage (downscaled for low memory use).
-     * Returns true on success.
+     * Returns the best available source file for re-cropping (original preferred, cropped fallback).
+     */
+    public static File getRecropSourceFile(Context context) {
+        File orig = getOriginalPhotoFile(context);
+        if (orig.exists() && orig.length() > 0) {
+            return orig;
+        }
+        File cropped = getBackgroundFile(context);
+        if (cropped.exists() && cropped.length() > 0) {
+            return cropped;
+        }
+        return null;
+    }
+
+    public static boolean hasSavedPhoto(Context context) {
+        if (!KeyboardPrefs.isBgPhotoEnabled(context)) {
+            return false;
+        }
+        return hasStoredPhotoFile(context);
+    }
+
+    /**
+     * Copies a picked photo URI to a temporary staging file inside private app storage
+     * so the user can crop it and safely cancel without losing their current background.
+     */
+    public static boolean savePendingPhotoFromUri(Context context, Uri uri) {
+        return decodeUriToFile(context, uri, getPendingPhotoFile(context), MAX_ORIGINAL_DIMENSION, 90);
+    }
+
+    public static void clearPendingPhoto(Context context) {
+        File pending = getPendingPhotoFile(context);
+        if (pending.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            pending.delete();
+        }
+    }
+
+    /**
+     * Copies the picked photo URI directly into private app storage (kept for compatibility).
      */
     public static boolean savePhotoFromUri(Context context, Uri uri) {
-        if (uri == null) {
+        File outFile = getBackgroundFile(context);
+        boolean ok = decodeUriToFile(context, uri, outFile, MAX_SAVED_DIMENSION, 85);
+        if (ok) {
+            invalidateCache();
+            KeyboardPrefs.setBgPhotoUri(context, outFile.getAbsolutePath());
+        }
+        return ok;
+    }
+
+    private static boolean decodeUriToFile(Context context, Uri uri, File outFile, int maxDimLimit, int quality) {
+        if (uri == null || outFile == null) {
             return false;
         }
         try {
-            // 1. Read bounds only
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             try (InputStream is = context.getContentResolver().openInputStream(uri)) {
@@ -60,11 +118,10 @@ public final class KeyboardBackgroundHelper {
 
             int sampleSize = 1;
             int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
-            while (maxDim / sampleSize > MAX_SAVED_DIMENSION) {
+            while (maxDim / sampleSize > maxDimLimit) {
                 sampleSize *= 2;
             }
 
-            // 2. Decode downsampled bitmap
             BitmapFactory.Options decodeOpts = new BitmapFactory.Options();
             decodeOpts.inSampleSize = sampleSize;
             Bitmap decoded;
@@ -78,18 +135,90 @@ public final class KeyboardBackgroundHelper {
                 return false;
             }
 
-            File outFile = getBackgroundFile(context);
             try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                decoded.compress(Bitmap.CompressFormat.JPEG, 85, fos);
+                decoded.compress(Bitmap.CompressFormat.JPEG, quality, fos);
                 fos.flush();
             }
             decoded.recycle();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Saves the manually cropped bitmap to internal app storage as the active keyboard background.
+     * When promotePending is true, moves the pending staging photo to keyboard_bg_original.jpg
+     * so the user can re-crop the exact same uncropped photo anytime later.
+     */
+    public static boolean saveCroppedBitmap(Context context, Bitmap cropped, boolean promotePending) {
+        if (cropped == null || cropped.isRecycled()) {
+            return false;
+        }
+        try {
+            File outFile = getBackgroundFile(context);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                cropped.compress(Bitmap.CompressFormat.JPEG, 90, fos);
+                fos.flush();
+            }
+
+            if (promotePending) {
+                File pending = getPendingPhotoFile(context);
+                File orig = getOriginalPhotoFile(context);
+                if (pending.exists() && pending.length() > 0) {
+                    if (orig.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        orig.delete();
+                    }
+                    if (!pending.renameTo(orig)) {
+                        copyFile(pending, orig);
+                        //noinspection ResultOfMethodCallIgnored
+                        pending.delete();
+                    }
+                }
+            }
 
             invalidateCache();
             KeyboardPrefs.setBgPhotoUri(context, outFile.getAbsolutePath());
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    private static void copyFile(File src, File dst) throws Exception {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(src);
+             FileOutputStream out = new FileOutputStream(dst)) {
+            byte[] buf = new byte[8192];
+            int len;
+            while ((len = in.read(buf)) > 0) {
+                out.write(buf, 0, len);
+            }
+            out.flush();
+        }
+    }
+
+    public static Bitmap loadBitmapForCrop(File file) {
+        if (file == null || !file.exists() || file.length() == 0) {
+            return null;
+        }
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+
+            int sampleSize = 1;
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            while (maxDim / sampleSize > MAX_ORIGINAL_DIMENSION) {
+                sampleSize *= 2;
+            }
+
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleSize;
+            opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -100,6 +229,12 @@ public final class KeyboardBackgroundHelper {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
         }
+        File orig = getOriginalPhotoFile(context);
+        if (orig.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            orig.delete();
+        }
+        clearPendingPhoto(context);
         KeyboardPrefs.setBgPhotoUri(context, "");
     }
 
@@ -118,7 +253,8 @@ public final class KeyboardBackgroundHelper {
         }
         File file = getBackgroundFile(context);
         int clampedBlur = Math.max(0, Math.min(25, blurRadius));
-        String key = file.getAbsolutePath() + "@" + file.lastModified() + "#blur=" + clampedBlur;
+        long photoVersion = KeyboardPrefs.getBgPhotoVersion(context);
+        String key = file.getAbsolutePath() + "@v=" + photoVersion + "@" + file.lastModified() + "#blur=" + clampedBlur;
         if (key.equals(cachedKey) && cachedBitmap != null && !cachedBitmap.isRecycled()) {
             return cachedBitmap;
         }

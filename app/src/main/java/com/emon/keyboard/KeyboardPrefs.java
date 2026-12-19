@@ -31,6 +31,8 @@ public final class KeyboardPrefs {
     // Theme & Key Style preferences
     public static final String KEY_THEME_ID = "kb_theme_id";
     public static final String KEY_BG_PHOTO_URI = "kb_bg_photo_uri";
+    public static final String KEY_BG_PHOTO_ENABLED = "kb_bg_photo_enabled";
+    public static final String KEY_BG_PHOTO_VERSION = "kb_bg_photo_version";
     public static final String KEY_BG_BLUR = "kb_bg_blur";
     public static final String KEY_BG_DARKNESS = "kb_bg_darkness";
     public static final String KEY_TRANSPARENCY_PERCENT = "kb_key_transparency_percent";
@@ -150,8 +152,22 @@ public final class KeyboardPrefs {
     }
 
     public static void setThemeId(Context context, String themeId) {
-        getPrefs(context).edit().putString(KEY_THEME_ID,
-                KeyboardTheme.getById(themeId).id).apply();
+        getPrefs(context).edit()
+                .putString(KEY_THEME_ID, KeyboardTheme.getById(themeId).id)
+                .commit();
+    }
+
+    /**
+     * Applies a ready theme immediately and deactivates any active custom photo background
+     * (keeping the photo file on disk so the user can re-apply it in one tap if desired).
+     */
+    public static void applyThemeAndClearPhoto(Context context, String themeId) {
+        long nextVersion = getBgPhotoVersion(context) + 1L;
+        getPrefs(context).edit()
+                .putString(KEY_THEME_ID, KeyboardTheme.getById(themeId).id)
+                .putBoolean(KEY_BG_PHOTO_ENABLED, false)
+                .putLong(KEY_BG_PHOTO_VERSION, nextVersion)
+                .commit();
     }
 
     public static KeyboardTheme getActiveTheme(Context context) {
@@ -163,7 +179,34 @@ public final class KeyboardPrefs {
     }
 
     public static void setBgPhotoUri(Context context, String uriOrPath) {
-        getPrefs(context).edit().putString(KEY_BG_PHOTO_URI, uriOrPath != null ? uriOrPath : "").apply();
+        String safe = uriOrPath != null ? uriOrPath : "";
+        long nextVersion = getBgPhotoVersion(context) + 1L;
+        getPrefs(context).edit()
+                .putString(KEY_BG_PHOTO_URI, safe)
+                .putBoolean(KEY_BG_PHOTO_ENABLED, !safe.isEmpty())
+                .putLong(KEY_BG_PHOTO_VERSION, nextVersion)
+                .commit();
+    }
+
+    public static boolean isBgPhotoEnabled(Context context) {
+        SharedPreferences prefs = getPrefs(context);
+        if (prefs.contains(KEY_BG_PHOTO_ENABLED)) {
+            return prefs.getBoolean(KEY_BG_PHOTO_ENABLED, false);
+        }
+        String legacyUri = prefs.getString(KEY_BG_PHOTO_URI, "");
+        return legacyUri != null && !legacyUri.isEmpty();
+    }
+
+    public static void setBgPhotoEnabled(Context context, boolean enabled) {
+        long nextVersion = getBgPhotoVersion(context) + 1L;
+        getPrefs(context).edit()
+                .putBoolean(KEY_BG_PHOTO_ENABLED, enabled)
+                .putLong(KEY_BG_PHOTO_VERSION, nextVersion)
+                .commit();
+    }
+
+    public static long getBgPhotoVersion(Context context) {
+        return getPrefs(context).getLong(KEY_BG_PHOTO_VERSION, 0L);
     }
 
     public static int getBgBlur(Context context) {
@@ -171,7 +214,7 @@ public final class KeyboardPrefs {
     }
 
     public static void setBgBlur(Context context, int blur) {
-        getPrefs(context).edit().putInt(KEY_BG_BLUR, clamp(blur, MIN_BG_BLUR, MAX_BG_BLUR)).apply();
+        getPrefs(context).edit().putInt(KEY_BG_BLUR, clamp(blur, MIN_BG_BLUR, MAX_BG_BLUR)).commit();
     }
 
     public static int getBgDarkness(Context context) {
@@ -181,7 +224,7 @@ public final class KeyboardPrefs {
 
     public static void setBgDarkness(Context context, int darkness) {
         getPrefs(context).edit().putInt(KEY_BG_DARKNESS,
-                clamp(darkness, MIN_BG_DARKNESS, MAX_BG_DARKNESS)).apply();
+                clamp(darkness, MIN_BG_DARKNESS, MAX_BG_DARKNESS)).commit();
     }
 
     /**
@@ -194,7 +237,7 @@ public final class KeyboardPrefs {
 
     public static void setKeyTransparencyPercent(Context context, int transparencyPercent) {
         getPrefs(context).edit().putInt(KEY_TRANSPARENCY_PERCENT,
-                clamp(transparencyPercent, MIN_TRANSPARENCY_PERCENT, MAX_TRANSPARENCY_PERCENT)).apply();
+                clamp(transparencyPercent, MIN_TRANSPARENCY_PERCENT, MAX_TRANSPARENCY_PERCENT)).commit();
     }
 
     public static int getKeyOpacityPercent(Context context) {
@@ -208,7 +251,7 @@ public final class KeyboardPrefs {
 
     public static void setKeyCornerRadiusDp(Context context, int radiusDp) {
         getPrefs(context).edit().putInt(KEY_CORNER_RADIUS_DP,
-                clamp(radiusDp, MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP)).apply();
+                clamp(radiusDp, MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP)).commit();
     }
 
     public static boolean isKeyBorderEnabled(Context context) {
@@ -216,12 +259,14 @@ public final class KeyboardPrefs {
     }
 
     public static void setKeyBorderEnabled(Context context, boolean enabled) {
-        getPrefs(context).edit().putBoolean(KEY_BORDER_ENABLED, enabled).apply();
+        getPrefs(context).edit().putBoolean(KEY_BORDER_ENABLED, enabled).commit();
     }
 
     public static boolean isThemePrefKey(String key) {
         return KEY_THEME_ID.equals(key)
                 || KEY_BG_PHOTO_URI.equals(key)
+                || KEY_BG_PHOTO_ENABLED.equals(key)
+                || KEY_BG_PHOTO_VERSION.equals(key)
                 || KEY_BG_BLUR.equals(key)
                 || KEY_BG_DARKNESS.equals(key)
                 || KEY_TRANSPARENCY_PERCENT.equals(key)

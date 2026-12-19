@@ -273,6 +273,119 @@ public class KeyboardFeaturesTest {
         assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_TRANSPARENCY_PERCENT));
         assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_CORNER_RADIUS_DP));
         assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BORDER_ENABLED));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BG_PHOTO_ENABLED));
+        assertTrue(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_BG_PHOTO_VERSION));
         assertFalse(KeyboardPrefs.isThemePrefKey(KeyboardPrefs.KEY_HAPTIC_ENABLED));
+    }
+
+    @Test
+    public void keyboardBackgroundContainerNeverExpandsHeightForTallPhoto() {
+        KeyboardBackgroundContainer container = new KeyboardBackgroundContainer(context);
+        android.view.View fakeKeyboardBody = new android.view.View(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                setMeasuredDimension(
+                        android.view.View.MeasureSpec.getSize(widthMeasureSpec),
+                        300
+                );
+            }
+        };
+        container.setContentView(fakeKeyboardBody);
+
+        // Tall 1080x2200 portrait photo must NOT stretch keyboard height beyond 300px
+        android.graphics.Bitmap tallPhoto = android.graphics.Bitmap.createBitmap(
+                1080, 2200, android.graphics.Bitmap.Config.ARGB_8888
+        );
+        container.applyBackgroundPhoto(tallPhoto, 45);
+
+        int wSpec = android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY);
+        int hSpec = android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.AT_MOST);
+        container.measure(wSpec, hSpec);
+        container.layout(0, 0, 1080, container.getMeasuredHeight());
+
+        assertEquals(1080, container.getMeasuredWidth());
+        assertEquals(300, container.getMeasuredHeight());
+        assertEquals(1080, container.getBgImageView().getMeasuredWidth());
+        assertEquals(300, container.getBgImageView().getMeasuredHeight());
+        assertEquals(android.widget.ImageView.ScaleType.CENTER_CROP,
+                container.getBgImageView().getScaleType());
+        tallPhoto.recycle();
+    }
+
+    @Test
+    public void readyThemeDeactivatesPhotoAndCanSwitchBackAndForthUnlimitedTimes() {
+        KeyboardPrefs.setBgPhotoUri(context, "/data/user/0/com.emon.keyboard/files/keyboard_bg.jpg");
+        assertTrue(KeyboardPrefs.isBgPhotoEnabled(context));
+        long v1 = KeyboardPrefs.getBgPhotoVersion(context);
+
+        KeyboardPrefs.applyThemeAndClearPhoto(context, KeyboardTheme.ID_BLUE_OCEAN);
+        assertEquals(KeyboardTheme.ID_BLUE_OCEAN, KeyboardPrefs.getThemeId(context));
+        assertFalse(KeyboardPrefs.isBgPhotoEnabled(context));
+        long v2 = KeyboardPrefs.getBgPhotoVersion(context);
+        assertTrue(v2 > v1);
+
+        // Re-apply photo again
+        KeyboardPrefs.setBgPhotoEnabled(context, true);
+        assertTrue(KeyboardPrefs.isBgPhotoEnabled(context));
+        long v3 = KeyboardPrefs.getBgPhotoVersion(context);
+        assertTrue(v3 > v2);
+
+        // Switch to another theme and back again
+        KeyboardPrefs.applyThemeAndClearPhoto(context, KeyboardTheme.ID_ORANGE_SUNSET);
+        assertEquals(KeyboardTheme.ID_ORANGE_SUNSET, KeyboardPrefs.getThemeId(context));
+        assertFalse(KeyboardPrefs.isBgPhotoEnabled(context));
+
+        KeyboardPrefs.setBgPhotoEnabled(context, true);
+        assertTrue(KeyboardPrefs.isBgPhotoEnabled(context));
+        assertTrue(KeyboardPrefs.getBgPhotoVersion(context) > v3);
+    }
+
+    @Test
+    public void photoCropMathClampsInsideBitmapBoundsAndMatchesKeyboardAspect() {
+        float ratio = PhotoCropView.computeKeyboardAspectRatio(1080, 2.75f, 100, 6);
+        assertTrue("Expected wide keyboard ratio > 1.0, got " + ratio, ratio > 1.0f && ratio < 2.2f);
+
+        android.graphics.RectF frame = new android.graphics.RectF(50f, 100f, 450f, 400f);
+        // Scale 0.5x, positioned at (0, 0) -> source rect is (100, 200, 900, 800)
+        android.graphics.Rect rect = PhotoCropView.computeSourceCropRect(1200, 1000, frame, 0.5f, 0f, 0f);
+        assertEquals(100, rect.left);
+        assertEquals(200, rect.top);
+        assertEquals(900, rect.right);
+        assertEquals(800, rect.bottom);
+
+        // Out-of-bounds translation must clamp strictly inside source bitmap bounds
+        android.graphics.Rect clamped = PhotoCropView.computeSourceCropRect(1000, 800, frame, 0.5f, 500f, 500f);
+        assertEquals(0, clamped.left);
+        assertEquals(0, clamped.top);
+        assertTrue(clamped.right <= 1000 && clamped.bottom <= 800);
+        assertTrue(clamped.width() > 0 && clamped.height() > 0);
+    }
+
+    @Test
+    public void savingCroppedBitmapPromotesPendingToOriginalForRecropAndRemoveCleansAll() throws Exception {
+        java.io.File pending = KeyboardBackgroundHelper.getPendingPhotoFile(context);
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(pending)) {
+            fos.write(new byte[]{1, 2, 3, 4});
+        }
+        assertTrue(pending.exists());
+
+        android.graphics.Bitmap cropped = android.graphics.Bitmap.createBitmap(
+                400, 280, android.graphics.Bitmap.Config.ARGB_8888
+        );
+        boolean ok = KeyboardBackgroundHelper.saveCroppedBitmap(context, cropped, true);
+        cropped.recycle();
+
+        assertTrue(ok);
+        assertTrue(KeyboardBackgroundHelper.hasStoredPhotoFile(context));
+        assertTrue(KeyboardBackgroundHelper.hasOriginalPhotoFile(context));
+        assertFalse(pending.exists());
+        assertTrue(KeyboardBackgroundHelper.hasSavedPhoto(context));
+        assertEquals(KeyboardBackgroundHelper.getOriginalPhotoFile(context).getAbsolutePath(),
+                KeyboardBackgroundHelper.getRecropSourceFile(context).getAbsolutePath());
+
+        KeyboardBackgroundHelper.removeSavedPhoto(context);
+        assertFalse(KeyboardBackgroundHelper.hasStoredPhotoFile(context));
+        assertFalse(KeyboardBackgroundHelper.hasOriginalPhotoFile(context));
+        assertFalse(KeyboardBackgroundHelper.hasSavedPhoto(context));
     }
 }
