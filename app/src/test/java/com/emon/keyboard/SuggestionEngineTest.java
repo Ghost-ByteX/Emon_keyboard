@@ -31,16 +31,29 @@ public class SuggestionEngineTest {
     }
 
     @Test
-    public void avroPrefixMatchesExpectedBengaliWords() {
-        List<String> amResults = Arrays.asList(SuggestionEngine.getSuggestions(Mode.AVRO, "am", ""));
-        assertTrue(amResults.contains("আমি"));
-        assertTrue(amResults.contains("আমার"));
-        assertTrue(amResults.contains("আমাকে"));
+    public void avroShowsExactEnglishFirstAndBengaliInMiddle() {
+        String[] amiResults = SuggestionEngine.getSuggestions(Mode.AVRO, "ami", "");
+        assertEquals("ami", amiResults[0]);
+        assertEquals("আমি", amiResults[1]);
+        assertEquals("আমার", amiResults[2]);
 
-        List<String> bangResults = Arrays.asList(SuggestionEngine.getSuggestions(Mode.AVRO, "bang", ""));
-        assertTrue(bangResults.contains("বাংলা"));
-        assertTrue(bangResults.contains("বাংলাদেশ"));
-        assertTrue(bangResults.contains("বাঙালি"));
+        String[] amResults = SuggestionEngine.getSuggestions(Mode.AVRO, "am", "");
+        assertEquals("am", amResults[0]);
+        assertEquals("আমি", amResults[1]);
+        assertEquals("আমার", amResults[2]);
+
+        String[] bangResults = SuggestionEngine.getSuggestions(Mode.AVRO, "bang", "");
+        assertEquals("bang", bangResults[0]);
+        assertEquals("বাংলা", bangResults[1]);
+        assertEquals("বাংলাদেশ", bangResults[2]);
+
+        String[] bdResults = SuggestionEngine.getSuggestions(Mode.AVRO, "bangladesh", "");
+        assertEquals("bangladesh", bdResults[0]);
+        assertEquals("বাংলাদেশ", bdResults[1]);
+
+        String[] capsResults = SuggestionEngine.getSuggestions(Mode.AVRO, "Ami", "");
+        assertEquals("Ami", capsResults[0]);
+        assertEquals("আমি", capsResults[1]);
     }
 
     @Test

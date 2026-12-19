@@ -59,7 +59,7 @@
     <string name="btn_whats_new">What\'s New</string>
     <string name="whats_new_title">নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
-    <string name="whats_new_features">• মোড অনুযায়ী স্বয়ংক্রিয় সংখ্যা: EN-এ ইংরেজি (1-0), বাংলা ও Avro-তে বাংলা (১-০)\n• যেকোনো সংখ্যা লং-প্রেস করলে অন্য ভাষার সংখ্যা টাইপ হবে (কী-এর কোণায় হিন্টসহ)\n• q-p সারির কী লং-প্রেস করলে বর্তমান মোডের সংখ্যা টাইপ হবে\n• ?123 লং-প্রেস করলে পোর্ট্রেট ক্যালকুলেটর স্টাইলের বড় নামপ্যাড খুলবে\n• নতুন আপডেট সিস্টেম — GitHub থেকে নতুন ভার্সন চেক ও ডাউনলোড\n• আলাদা \"📌 Pinned\" ও \"Recent\" ক্লিপবোর্ড সেকশন — পিন করা লেখা কখনো মুছবে না\n• ৪০০+ ইমোজি ও ৯টি ক্যাটাগরি ট্যাবসহ স্ক্রলযোগ্য ইমোজি প্যানেল\n• কীবোর্ডের উচ্চতা, কী-এর আকার ও নিচের প্যাডিং লাইভ পরিবর্তনের সুবিধা</string>
+    <string name="whats_new_features">• নিরাপদ ইনস্টলের জন্য ক্লিন পারমিশন (SMS, Contacts, Location, Camera, Microphone বা Storage অনুমতি নেই)\n• মূল স্ক্রিনে নতুন প্রাইভেসি ও ইনস্টল হেল্প সেকশন যুক্ত হয়েছে\n• আপডেট চেক ছাড়া পুরো কীবোর্ড ১০০% অফলাইনে কাজ করে\n• ?123-এ দ্বিতীয় সিম্বল পেজ (=\\&lt;) ও আরও অনেক চিহ্ন: ৳ ৷ ঃ ং ঁ ৎ ড় ঢ় য়\n• Avro মোডে সাজেশন বারের প্রথম অপশনে ইংরেজি শব্দ (যেমন: [ami] [আমি] [আমার])\n• মোড অনুযায়ী স্বয়ংক্রিয় সংখ্যা ও ?123 লং-প্রেসে পোর্ট্রেট ক্যালকুলেটর নামপ্যাড</string>
 
     <string name="update_section_title">অ্যাপ ভার্সন ও আপডেট</string>
     <string name="version_label_format">Version %1$s</string>
@@ -72,6 +72,19 @@
     <string name="update_btn_later">পরে</string>
     <string name="update_up_to_date">তুমি সর্বশেষ ভার্সন ব্যবহার করছো</string>
     <string name="update_check_failed">আপডেট চেক করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করো।</string>
+
+    <string name="privacy_badge">🔒 প্রাইভেসি</string>
+    <string name="privacy_title">প্রাইভেসি ও নিরাপত্তা</string>
+    <string name="privacy_statement">এই কিবোর্ড তোমার টাইপ করা লেখা সংগ্রহ করে না, কোথাও পাঠায় না। সব ডেটা তোমার ফোনেই থাকে।</string>
+    <string name="privacy_offline_note">আপডেট চেক ছাড়া পুরো অ্যাপটি সম্পূর্ণ অফলাইনে কাজ করে। কোনো SMS, Contacts, Location, Camera, Microphone বা Storage অনুমতি নেওয়া হয় না।</string>
+
+    <string name="install_help_badge">সহায়তা</string>
+    <string name="install_help_title">ইনস্টল ও চালু করার নিয়ম</string>
+    <string name="install_help_step_1">১. উপরের \"কীবোর্ড সেটিংস খুলুন\" বাটনে ট্যাপ করুন (অথবা Settings &gt; System &gt; Languages &amp; input &gt; On-screen keyboard)।</string>
+    <string name="install_help_step_2">২. তালিকা থেকে EMON KEYBOARD খুঁজে পাশের সুইচটি চালু (Enable) করুন।</string>
+    <string name="install_help_step_3">৩. অ্যাপে ফিরে এসে \"কীবোর্ড নির্বাচন করুন\" বাটনে ট্যাপ করে EMON KEYBOARD বেছে নিন।</string>
+    <string name="install_help_warning_title">ইনস্টলের সময় সতর্কতা (Warning) দেখালে:</string>
+    <string name="install_help_warning_body">কীবোর্ড অ্যাপ ইনস্টল করার সময় Android/Play Protect নিরাপত্তা সতর্কতা দেখানো স্বাভাবিক। এটি নিরাপদ—শুধু More details &gt; Install anyway ট্যাপ করে ইনস্টল সম্পন্ন করুন।</string>
 
     <string name="developer_credit_prefix">Developed by</string>
     <string name="developer_credit_name">EMON</string>

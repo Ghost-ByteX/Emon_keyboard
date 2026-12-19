@@ -147,6 +147,8 @@ public class MainActivity extends Activity {
         contentColumn.addView(buildTestTypingCard());
         contentColumn.addView(buildSettingsCard());
         contentColumn.addView(buildUpdateCard());
+        contentColumn.addView(buildPrivacyCard());
+        contentColumn.addView(buildInstallHelpCard());
         contentColumn.addView(buildFeaturesCard());
         contentColumn.addView(buildDeveloperFooter());
 
@@ -787,6 +789,104 @@ public class MainActivity extends Activity {
         sbLp.setMargins(0, 0, 0, dp(4));
         parent.addView(seekBar, sbLp);
         return seekBar;
+    }
+
+    private View buildPrivacyCard() {
+        LinearLayout card = createCard();
+
+        card.addView(createBadge(getString(R.string.privacy_badge)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.privacy_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(8), 0, dp(6));
+        card.addView(title);
+
+        TextView statement = new TextView(this);
+        statement.setText(R.string.privacy_statement);
+        statement.setTextColor(colorEmerald);
+        statement.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        statement.setTypeface(Typeface.DEFAULT_BOLD);
+        statement.setPadding(dp(12), dp(10), dp(12), dp(10));
+        statement.setBackground(createRoundedBackground(
+                Color.parseColor("#1410B981"),
+                Color.parseColor("#5510B981"),
+                dp(12)
+        ));
+        LinearLayout.LayoutParams stmtLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        stmtLp.setMargins(0, dp(2), 0, dp(10));
+        card.addView(statement, stmtLp);
+
+        TextView offlineNote = new TextView(this);
+        offlineNote.setText(R.string.privacy_offline_note);
+        offlineNote.setTextColor(colorTextSecondary);
+        offlineNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        card.addView(offlineNote);
+
+        return card;
+    }
+
+    private View buildInstallHelpCard() {
+        LinearLayout card = createCard();
+
+        card.addView(createBadge(getString(R.string.install_help_badge)));
+
+        TextView title = new TextView(this);
+        title.setText(R.string.install_help_title);
+        title.setTextColor(colorTextPrimary);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, dp(8), 0, dp(8));
+        card.addView(title);
+
+        card.addView(createHelpStepText(getString(R.string.install_help_step_1)));
+        card.addView(createHelpStepText(getString(R.string.install_help_step_2)));
+        card.addView(createHelpStepText(getString(R.string.install_help_step_3)));
+
+        LinearLayout warningBox = new LinearLayout(this);
+        warningBox.setOrientation(LinearLayout.VERTICAL);
+        warningBox.setPadding(dp(12), dp(10), dp(12), dp(10));
+        warningBox.setBackground(createRoundedBackground(
+                Color.parseColor("#1AF59E0B"),
+                Color.parseColor("#66F59E0B"),
+                dp(12)
+        ));
+        LinearLayout.LayoutParams warnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        warnLp.setMargins(0, dp(10), 0, 0);
+
+        TextView warnTitle = new TextView(this);
+        warnTitle.setText(R.string.install_help_warning_title);
+        warnTitle.setTextColor(colorAmber);
+        warnTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        warnTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        warnTitle.setPadding(0, 0, 0, dp(4));
+        warningBox.addView(warnTitle);
+
+        TextView warnBody = new TextView(this);
+        warnBody.setText(R.string.install_help_warning_body);
+        warnBody.setTextColor(colorTextSecondary);
+        warnBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        warningBox.addView(warnBody);
+
+        card.addView(warningBox, warnLp);
+        return card;
+    }
+
+    private TextView createHelpStepText(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(colorTextSecondary);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setPadding(0, dp(3), 0, dp(3));
+        return tv;
     }
 
     private View buildFeaturesCard() {

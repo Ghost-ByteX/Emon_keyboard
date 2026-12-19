@@ -158,4 +158,39 @@ public class KeyboardFeaturesTest {
         assertEquals("।", ((android.widget.TextView) stopKeyAvro.getChildAt(0)).getText().toString());
         assertEquals(".", ((android.widget.TextView) stopKeyAvro.getChildAt(1)).getText().toString());
     }
+
+    @Test
+    public void symbolsPagesContainAllRequestedSymbols() {
+        java.util.Set<String> page1 = new java.util.HashSet<>();
+        java.util.Collections.addAll(page1, KeyboardLayouts.SYM_ROW_0);
+        java.util.Collections.addAll(page1, KeyboardLayouts.SYM_ROW_1);
+        java.util.Collections.addAll(page1, KeyboardLayouts.SYM_ROW_2);
+        java.util.Collections.addAll(page1, KeyboardLayouts.SYM_ROW_3);
+
+        String[] requiredP1 = {
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
+                "@", "#", "৳", "%", "&", "-", "+", "(", ")", "/",
+                "*", "\"", "'", ":", ";", "!", "?",
+                "৷", "ঃ", "ং", "ঁ", "ৎ", "ড়", "ঢ়", "য়"
+        };
+        for (String sym : requiredP1) {
+            assertTrue("Missing Page 1 symbol: " + sym, page1.contains(sym));
+        }
+
+        java.util.Set<String> page2 = new java.util.HashSet<>();
+        java.util.Collections.addAll(page2, KeyboardLayouts.SYM2_ROW_0);
+        java.util.Collections.addAll(page2, KeyboardLayouts.SYM2_ROW_1);
+        java.util.Collections.addAll(page2, KeyboardLayouts.SYM2_ROW_2);
+        java.util.Collections.addAll(page2, KeyboardLayouts.SYM2_ROW_3);
+
+        String[] requiredP2 = {
+                "~", "`", "|", "•", "√", "π", "÷", "×", "¶", "Δ",
+                "£", "€", "$", "¢", "^", "°", "=", "{", "}", "[", "]",
+                "<", ">", "©", "®", "™", "✓", "✔", "✗", "★", "♥",
+                "♠", "♣", "♦", "♪", "♫", "←", "→", "↑", "↓"
+        };
+        for (String sym : requiredP2) {
+            assertTrue("Missing Page 2 symbol: " + sym, page2.contains(sym));
+        }
+    }
 }

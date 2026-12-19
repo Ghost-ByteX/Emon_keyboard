@@ -63,6 +63,7 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isShifted = false;
     private boolean isCapsLocked = false;
     private boolean isSymbolsPanel = false;
+    private boolean isSymbolsPage2 = false;
     private boolean isNumpadPanel = false;
     private boolean isEmojiPanel = false;
     private boolean isClipboardPanel = false;
@@ -375,6 +376,7 @@ public class MyKeyboardService extends InputMethodService {
             public void onOpenSymbols() {
                 isNumpadPanel = false;
                 isSymbolsPanel = true;
+                isSymbolsPage2 = false;
                 updateToolbarState();
                 rebuildKeyboardBody();
             }
@@ -602,8 +604,10 @@ public class MyKeyboardService extends InputMethodService {
                         if (isNumpadPanel || isSymbolsPanel) {
                             isNumpadPanel = false;
                             isSymbolsPanel = false;
+                            isSymbolsPage2 = false;
                         } else {
                             isSymbolsPanel = true;
+                            isSymbolsPage2 = false;
                         }
                         updateToolbarState();
                         rebuildKeyboardBody();
@@ -857,6 +861,7 @@ public class MyKeyboardService extends InputMethodService {
         isEmojiPanel = false;
         isClipboardPanel = false;
         isSymbolsPanel = false;
+        isSymbolsPage2 = false;
         isNumpadPanel = true;
         updateToolbarState();
         rebuildKeyboardBody();
@@ -868,6 +873,7 @@ public class MyKeyboardService extends InputMethodService {
         isShifted = false;
         isCapsLocked = false;
         isSymbolsPanel = false;
+        isSymbolsPage2 = false;
         isEmojiPanel = false;
         isClipboardPanel = false;
         // If numpad is open, stay in numpad and update its digits immediately.
@@ -974,10 +980,17 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void buildSymbolsLayout() {
-        keysContainer.addView(createDigitsRowForMode(42, 16, true));
-        keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_1, null, 46, 17, false, false));
-        keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_2, null, 46, 17, false, false));
-        keysContainer.addView(createShiftRow(KeyboardLayouts.SYM_ROW_3, null, false));
+        if (!isSymbolsPage2) {
+            keysContainer.addView(createDigitsRowForMode(42, 16, true));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_1, null, 46, 17, false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_2, null, 46, 17, false, false));
+            keysContainer.addView(createShiftRow(KeyboardLayouts.SYM_ROW_3, null, false));
+        } else {
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_0, null, 42, 16, false, true));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_1, null, 46, 15, false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_2, null, 46, 16, false, false));
+            keysContainer.addView(createShiftRow(KeyboardLayouts.SYM2_ROW_3, null, false));
+        }
         keysContainer.addView(createBottomCommonRow());
     }
 
@@ -1272,13 +1285,16 @@ public class MyKeyboardService extends InputMethodService {
         row.setLayoutParams(rowLp);
 
         int hPx = scaledHeightPx(46);
-        float shiftSp = scaledTextSp(currentMode == Mode.BANGLA && !isSymbolsPanel ? 13 : 18);
+        float shiftSp = scaledTextSp((isSymbolsPanel || currentMode == Mode.BANGLA) ? 13 : 18);
+        float sideWeight = (isSymbolsPanel && isSymbolsPage2) ? 1.25f : 1.45f;
 
         TextView shiftBtn = createKeyButtonPx(
                 resolveShiftLabel(), hPx, shiftSp, colorKeySpecial, colorKeySpecialPressed, colorKeyText
         );
-        shiftBtn.setContentDescription(getString(R.string.cd_shift));
-        LinearLayout.LayoutParams shiftLp = new LinearLayout.LayoutParams(0, hPx, 1.45f);
+        shiftBtn.setContentDescription(isSymbolsPanel
+                ? (isSymbolsPage2 ? "?123" : "=\\<")
+                : getString(R.string.cd_shift));
+        LinearLayout.LayoutParams shiftLp = new LinearLayout.LayoutParams(0, hPx, sideWeight);
         shiftLp.setMargins(dp(2), 0, dp(3), 0);
         shiftBtn.setLayoutParams(shiftLp);
         activeShiftBtn = shiftBtn;
@@ -1303,7 +1319,7 @@ public class MyKeyboardService extends InputMethodService {
         });
         row.addView(shiftBtn);
 
-        float keySp = scaledTextSp(17);
+        float keySp = scaledTextSp((isSymbolsPanel && isSymbolsPage2) ? 15 : 17);
         boolean upper = isShifted || isCapsLocked;
         for (int i = 0; i < lowerKeys.length; i++) {
             String lower = lowerKeys[i];
@@ -1325,7 +1341,7 @@ public class MyKeyboardService extends InputMethodService {
         TextView backspaceBtn = createKeyButtonPx("⌫", hPx, scaledTextSp(18),
                 colorKeySpecial, colorKeySpecialPressed, colorKeyText);
         backspaceBtn.setContentDescription(getString(R.string.cd_backspace));
-        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(0, hPx, 1.45f);
+        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(0, hPx, sideWeight);
         backLp.setMargins(dp(3), 0, dp(2), 0);
         backspaceBtn.setLayoutParams(backLp);
         attachBackspaceTouchListener(backspaceBtn);
@@ -1688,8 +1704,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void onShiftPressed() {
         if (isSymbolsPanel) {
-            isSymbolsPanel = false;
-            updateToolbarState();
+            isSymbolsPage2 = !isSymbolsPage2;
             rebuildKeyboardBody();
             return;
         }
@@ -1724,7 +1739,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private String resolveShiftLabel() {
         if (isSymbolsPanel) {
-            return "ABC";
+            return isSymbolsPage2 ? "?123" : "=\\<";
         } else if (currentMode == Mode.BANGLA) {
             return isShifted ? "⇧ ১/২" : "⇧ ২/২";
         } else if (isCapsLocked) {

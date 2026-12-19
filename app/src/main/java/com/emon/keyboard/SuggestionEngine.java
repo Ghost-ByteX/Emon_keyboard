@@ -234,15 +234,13 @@ public final class SuggestionEngine {
         String[] result = new String[]{"", "", ""};
 
         if (currentWord != null && !currentWord.isEmpty()) {
-            List<String> matches;
             if (mode == Mode.EN) {
-                matches = matchEnglish(currentWord);
+                return arrangeThreeCenterBest(matchEnglish(currentWord));
             } else if (mode == Mode.BANGLA) {
-                matches = matchBanglaFixed(currentWord);
+                return arrangeThreeCenterBest(matchBanglaFixed(currentWord));
             } else {
-                matches = matchAvro(currentWord);
+                return getAvroSuggestions(currentWord);
             }
-            return arrangeThreeCenterBest(matches);
         }
 
         // No active word -> show next-word prediction if after a space (or default starters)
@@ -299,29 +297,87 @@ public final class SuggestionEngine {
         return out;
     }
 
-    private static List<String> matchAvro(String latinPrefix) {
-        String lowerLatin = latinPrefix.toLowerCase(Locale.US);
-        String bnPrefix = AvroParser.parse(latinPrefix);
-        Set<String> out = new LinkedHashSet<>(3);
+    /**
+     * In Avro mode when typing Latin letters:
+     * - Slot 0 (left): exact English text typed (never converted)
+     * - Slot 1 (middle, bold, default): best Bengali conversion
+     * - Slot 2 (right): secondary Bengali suggestion
+     */
+    private static String[] getAvroSuggestions(String input) {
+        boolean hasAsciiLetter = containsAsciiLetter(input);
+        List<String> bnMatches = matchAvroBanglaCandidates(input, hasAsciiLetter ? 2 : 3);
 
-        // 1. Direct Bengali prefix match or Roman phonetic prefix match
+        if (!hasAsciiLetter) {
+            return arrangeThreeCenterBest(bnMatches);
+        }
+
+        String primaryBn = bnMatches.size() > 0 ? bnMatches.get(0) : "";
+        String secondaryBn = bnMatches.size() > 1 ? bnMatches.get(1) : "";
+        return new String[]{input, primaryBn, secondaryBn};
+    }
+
+    private static List<String> matchAvroBanglaCandidates(String latinPrefix, int limit) {
+        String lowerLatin = latinPrefix.toLowerCase(Locale.US);
+        String bnPrefix = AvroParser.stripTrailingHasant(AvroParser.parse(latinPrefix));
+        Set<String> out = new LinkedHashSet<>(limit);
+
+        // 1. Exact Roman phonetic match or exact Bengali conversion comes first (default bold center)
+        for (BnEntry entry : BN_ENTRIES) {
+            if (entry.romanKey.equals(lowerLatin) || (!bnPrefix.isEmpty() && entry.bn.equals(bnPrefix))) {
+                out.add(entry.bn);
+                if (out.size() >= limit) {
+                    return new ArrayList<>(out);
+                }
+            }
+        }
+
+        // 2. Direct Bengali prefix match or Roman phonetic prefix match
         for (BnEntry entry : BN_ENTRIES) {
             if ((!bnPrefix.isEmpty() && entry.bn.startsWith(bnPrefix))
                     || entry.romanKey.startsWith(lowerLatin)
                     || matchesNormalizedRoman(entry.romanKey, lowerLatin)) {
                 out.add(entry.bn);
-                if (out.size() >= 3) {
-                    break;
+                if (out.size() >= limit) {
+                    return new ArrayList<>(out);
                 }
             }
         }
 
-        // 2. Always ensure the live phonetic conversion itself is available if fewer than 3
-        if (!bnPrefix.isEmpty() && !out.contains(bnPrefix) && out.size() < 3) {
+        // 3. Always ensure the live phonetic conversion itself is available
+        if (!bnPrefix.isEmpty() && !out.contains(bnPrefix) && out.size() < limit) {
             out.add(bnPrefix);
+            if (out.size() >= limit) {
+                return new ArrayList<>(out);
+            }
+        }
+
+        // 4. Fill secondary slot with close sibling word (e.g., "ami" -> ["ami", "আমি", "আমার"])
+        if (lowerLatin.length() >= 2 && out.size() < limit) {
+            String shorter = lowerLatin.substring(0, lowerLatin.length() - 1);
+            for (BnEntry entry : BN_ENTRIES) {
+                if (entry.romanKey.startsWith(shorter) || matchesNormalizedRoman(entry.romanKey, shorter)) {
+                    out.add(entry.bn);
+                    if (out.size() >= limit) {
+                        break;
+                    }
+                }
+            }
         }
 
         return new ArrayList<>(out);
+    }
+
+    private static boolean containsAsciiLetter(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean matchesNormalizedRoman(String romanKey, String input) {

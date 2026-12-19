@@ -117,18 +117,32 @@ public final class KeyboardLayouts {
             "ঃ", "ঁ", "(", ")", "-", "/", ":", ";"
     };
 
-    // Symbols (?123) layout
+    // Symbols (?123) Page 1 layout
     public static final String[] SYM_ROW_0 = {
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"
     };
     public static final String[] SYM_ROW_1 = {
-            "@", "#", "$", "_", "&", "-", "+", "(", ")", "/"
+            "@", "#", "৳", "%", "&", "-", "+", "(", ")", "/"
     };
     public static final String[] SYM_ROW_2 = {
-            "*", "\"", "'", ":", ";", "~", "%", "=", "[", "]"
+            "*", "\"", "'", ":", ";", "!", "?", "_", "৷"
     };
     public static final String[] SYM_ROW_3 = {
-            "<", ">", "{", "}", "\\", "|", "^", "`"
+            "ঃ", "ং", "ঁ", "ৎ", "ড়", "ঢ়", "য়"
+    };
+
+    // Symbols (=\<) Page 2 layout
+    public static final String[] SYM2_ROW_0 = {
+            "~", "`", "|", "•", "√", "π", "÷", "×", "¶", "Δ"
+    };
+    public static final String[] SYM2_ROW_1 = {
+            "£", "€", "$", "¢", "^", "°", "=", "{", "}", "[", "]"
+    };
+    public static final String[] SYM2_ROW_2 = {
+            "<", ">", "©", "®", "™", "✓", "✔", "✗", "★", "♥"
+    };
+    public static final String[] SYM2_ROW_3 = {
+            "♠", "♣", "♦", "♪", "♫", "←", "→", "↑", "↓"
     };
 
     public static final String[] EMOJIS = {
