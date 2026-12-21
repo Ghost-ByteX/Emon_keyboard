@@ -1,13 +1,20 @@
 package com.emon.keyboard;
 
 /**
- * Rule-based Bengali Avro phonetic parser.
+ * Rule-based exact Bengali Avro phonetic parser.
  * Converts Romanized Bengali input into Unicode Bengali text in real time.
  *
- * Hasant (্, U+09CD) safety guarantees:
- * - Never emits ্ immediately after a consonant.
- * - Only emits ্ between two consonants forming a conjunct (e.g., bondhu = বন্ধু, kkh = ক্ষ).
- * - Never leaves a trailing ্, duplicate ্্, or ্ before whitespace/vowels/punctuation.
+ * Strictly enforces:
+ * - Longest match first (e.g., kSh/kkh before kh before k, ch before c, NGch/nch before NGc/nc,
+ *   rri before rr before r, OU/oi before O/o, sh/Sh before s).
+ * - Case sensitivity (T=ট t=ত, D=ড d=দ, N=ণ n=ন, S=শ s=স, Sh=ষ, R=ড় r=র, Ng=ঙ NG=ঞ,
+ *   O=ও o=অ, I=ঈ i=ই, U=ঊ u=উ, Z=্য/য z=য, Y=য় y=্য/য়).
+ * - Vowel at start or after vowel = full letter; vowel after consonant = kar sign.
+ * - Special modifiers: w (ব-ফলা), y/Z (য-ফলা after consonant), r (র-ফলা after consonant),
+ *   rr (রেফ before consonant), hs or ,, (explicit হসন্ত ্), TH or t`` (ৎ), ng (ং or ঙ্গ before vowel),
+ *   : (ঃ), qq or ^ (ঁ).
+ * - Automatic conjunct (যুক্তবর্ণ) joining for consecutive/doubled consonants (kk=ক্ক, tt=ত্ত).
+ * - Never leaves an accidental implicit trailing hasant.
  */
 public final class AvroParser {
 
@@ -25,42 +32,142 @@ public final class AvroParser {
         int len = input.length();
         int i = 0;
 
-        // Pending consonant flag: only becomes true when a consonant is emitted;
-        // ্ is ONLY inserted when the NEXT token is also a consonant forming a conjunct.
+        // pendingConsonant = true when the previous token was a consonant (so another consonant
+        // joins with ্, or a vowel attaches as a kar sign).
+        // pendingHasant = true when an explicit hasant (hs / ,,) or রেফ (র্) was just emitted,
+        // so the next consonant attaches directly without emitting a duplicate ্.
         boolean pendingConsonant = false;
+        boolean pendingHasant = false;
+        boolean lastHasantExplicit = false;
 
         while (i < len) {
             char c = input.charAt(i);
 
-            // 1. Whitespace or punctuation clears pending consonant & never gets a preceding ্
+            // 1. Explicit hasant: "hs" or ",," -> ্ (U+09CD)
+            if (i + 1 < len && ((c == 'h' && input.charAt(i + 1) == 's')
+                    || (c == ',' && input.charAt(i + 1) == ','))) {
+                if (!pendingHasant) {
+                    out.append(HASANT);
+                }
+                pendingConsonant = false;
+                pendingHasant = true;
+                lastHasantExplicit = true;
+                i += 2;
+                continue;
+            }
+
+            // 2. Whitespace or punctuation clears pending state (never leaves implicit trailing ্)
             if (Character.isWhitespace(c) || isPunctuation(c)) {
-                stripTrailingHasants(out);
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
                 out.append(c);
                 pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
                 i++;
                 continue;
             }
 
-            // 2. Digits -> Bengali numerals
+            // 3. Digits -> Bengali numerals
             if (c >= '0' && c <= '9') {
-                stripTrailingHasants(out);
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
                 out.append((char) ('\u09E6' + (c - '0')));
                 pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
                 i++;
                 continue;
             }
 
-            // 3. Multi-character and single-character vowel patterns
+            // 4. Khanda Ta: t``` (3 backticks/2 backticks) or TH -> ৎ (U+09CE)
+            if (i + 2 < len && c == 't' && input.charAt(i + 1) == '`' && input.charAt(i + 2) == '`') {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                out.append('\u09CE'); // ৎ
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i += 3;
+                continue;
+            }
+            if (i + 1 < len && ((c == 'T' && input.charAt(i + 1) == 'H')
+                    || (c == 't' && input.charAt(i + 1) == '`'))) {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                out.append('\u09CE'); // ৎ
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i += 2;
+                continue;
+            }
+
+            // 5. Explicit syllable breaker backtick clears pending consonant (no ্ emitted)
+            if (c == '`') {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i++;
+                continue;
+            }
+
+            // 6. Chandrabindu (qq or ^ -> ঁ) and Bisarga (: -> ঃ)
+            if (i + 1 < len && c == 'q' && input.charAt(i + 1) == 'q') {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                out.append('\u0981'); // ঁ
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i += 2;
+                continue;
+            }
+            if (c == '^') {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                out.append('\u0981'); // ঁ
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i++;
+                continue;
+            }
+            if (c == ':') {
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
+                out.append('\u0983'); // ঃ
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i++;
+                continue;
+            }
+
+            // 7. Vowels (rri before rr, OU/oi before O/o)
             VowelMatch vowel = matchVowel(input, i, len);
             if (vowel != null) {
-                stripTrailingHasants(out);
+                if (!lastHasantExplicit) {
+                    stripTrailingHasants(out);
+                }
                 if (vowel.isInherentO) {
                     if (pendingConsonant) {
-                        // 'o' after a consonant represents the inherent vowel (no kar, no hasant)
-                        pendingConsonant = false;
+                        // Inherent 'o' after consonant -> no kar, no hasant
+                    } else if (pendingHasant) {
+                        // Explicit hasant followed by 'o' -> leave as independent অ
+                        out.append(vowel.independent);
                     } else {
                         out.append(vowel.independent);
-                        pendingConsonant = false;
                     }
                 } else {
                     if (pendingConsonant) {
@@ -68,98 +175,175 @@ public final class AvroParser {
                     } else {
                         out.append(vowel.independent);
                     }
-                    pendingConsonant = false;
                 }
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
                 i += vowel.consumed;
                 continue;
             }
 
-            // 4. Special Bengali modifier signs (anusvara, bisarga, chandrabindu, khanda ta)
-            if (i + 1 < len && (c == 'n' || c == 'N') && input.charAt(i + 1) == 'g') {
-                stripTrailingHasants(out);
-                out.append('\u0982'); // ং
-                pendingConsonant = false;
-                i += 2;
-                continue;
-            }
-            if (c == '^') {
-                stripTrailingHasants(out);
-                out.append('\u0981'); // ঁ
-                pendingConsonant = false;
-                i++;
-                continue;
-            }
-            if (c == ':') {
-                stripTrailingHasants(out);
-                out.append('\u0983'); // ঃ
-                pendingConsonant = false;
-                i++;
-                continue;
-            }
-            if (i + 1 < len && c == 't' && input.charAt(i + 1) == '`') {
-                stripTrailingHasants(out);
-                out.append('\u09CE'); // ৎ
-                pendingConsonant = false;
-                i += 2;
-                continue;
-            }
-
-            // 5. Explicit syllable breaker backtick clears pending consonant (no ্ emitted)
-            if (c == '`') {
-                stripTrailingHasants(out);
-                pendingConsonant = false;
-                i++;
-                continue;
-            }
-
-            // 6. Context-sensitive semi-vowels: 'y' (jophola after consonant) & 'w' (bophola)
-            if (c == 'y') {
-                if (pendingConsonant && endsWithBaseConsonant(out)) {
-                    out.append(HASANT).append('\u09AF'); // ্য
-                } else {
-                    stripTrailingHasants(out);
-                    out.append('\u09DF'); // য়
+            // 8. Special "rr" before consonant -> রেফ (র্)
+            if (i + 1 < len && c == 'r' && input.charAt(i + 1) == 'r') {
+                if (i + 2 < len && startsWithConsonant(input, i + 2, len)) {
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
+                    out.append('\u09B0').append(HASANT); // র্
+                    pendingConsonant = false;
+                    pendingHasant = true;
+                    lastHasantExplicit = false;
+                    i += 2;
+                    continue;
                 }
-                pendingConsonant = true;
-                i++;
+            }
+
+            // 9. Multi-character conjuncts (longest match first)
+            ConjunctMatch conjunct = matchConjunct(input, i, len);
+            if (conjunct != null) {
+                if (pendingHasant) {
+                    out.append(conjunct.bengali);
+                } else if (pendingConsonant && endsWithBaseConsonant(out)) {
+                    out.append(HASANT).append(conjunct.bengali);
+                } else {
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
+                    out.append(conjunct.bengali);
+                }
+                pendingConsonant = conjunct.canFormConjunct;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i += conjunct.consumed;
                 continue;
             }
+
+            // 10. Context-sensitive semi-vowels: w (ব-ফলা), y (য-ফলা / য়), Z (য-ফলা / য)
             if (c == 'w') {
-                if (pendingConsonant && endsWithBaseConsonant(out)) {
+                if (pendingHasant) {
+                    out.append('\u09AC'); // ব
+                } else if (pendingConsonant && endsWithBaseConsonant(out)) {
                     out.append(HASANT).append('\u09AC'); // ্ব
                 } else {
-                    stripTrailingHasants(out);
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
                     out.append("\u0993\u09DF"); // ওয়
                 }
                 pendingConsonant = true;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i++;
+                continue;
+            }
+            if (c == 'y') {
+                if (pendingHasant) {
+                    out.append('\u09AF'); // য
+                } else if (pendingConsonant && endsWithBaseConsonant(out)) {
+                    out.append(HASANT).append('\u09AF'); // ্য (য-ফলা)
+                } else {
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
+                    out.append('\u09DF'); // য়
+                }
+                pendingConsonant = true;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i++;
+                continue;
+            }
+            if (c == 'Z') {
+                if (pendingHasant) {
+                    out.append('\u09AF'); // য
+                } else if (pendingConsonant && endsWithBaseConsonant(out)) {
+                    out.append(HASANT).append('\u09AF'); // ্য (য-ফলা)
+                } else {
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
+                    out.append('\u09AF'); // য
+                }
+                pendingConsonant = true;
+                pendingHasant = false;
+                lastHasantExplicit = false;
                 i++;
                 continue;
             }
 
-            // 7. Consonants (longest match first; includes kkh = ক্ষ and kSh = ক্ষ)
-            ConsonantMatch consonant = matchConsonant(input, i, len);
-            if (consonant != null) {
-                if (pendingConsonant && endsWithBaseConsonant(out)) {
-                    out.append(HASANT);
-                } else {
+            // 11. Anusvara: "ng" when NOT followed by a vowel -> ং (U+0982)
+            // (When followed by a vowel, matchConjunct above already matched "ng" -> ঙ্গ!)
+            if (i + 1 < len && c == 'n' && input.charAt(i + 1) == 'g') {
+                if (!lastHasantExplicit) {
                     stripTrailingHasants(out);
                 }
-                out.append(consonant.bengali);
+                out.append('\u0982'); // ং
+                pendingConsonant = false;
+                pendingHasant = false;
+                lastHasantExplicit = false;
+                i += 2;
+                continue;
+            }
+
+            // 12. Standard consonants (longest match first, case sensitive;
+            //     double/consecutive consonants join with ্ automatically, and r after consonant = র-ফলা)
+            ConsonantMatch consonant = matchConsonant(input, i, len);
+            if (consonant != null) {
+                if (pendingHasant) {
+                    out.append(consonant.bengali);
+                } else if (pendingConsonant && endsWithBaseConsonant(out)) {
+                    out.append(HASANT).append(consonant.bengali);
+                } else {
+                    if (!lastHasantExplicit) {
+                        stripTrailingHasants(out);
+                    }
+                    out.append(consonant.bengali);
+                }
                 pendingConsonant = consonant.canFormConjunct;
+                pendingHasant = false;
+                lastHasantExplicit = false;
                 i += consonant.consumed;
                 continue;
             }
 
-            // 8. Fallback: pass through unmapped characters without pending ্
-            stripTrailingHasants(out);
+            // 13. Fallback: pass through unmapped characters cleanly
+            if (!lastHasantExplicit) {
+                stripTrailingHasants(out);
+            }
             out.append(c);
             pendingConsonant = false;
+            pendingHasant = false;
+            lastHasantExplicit = false;
             i++;
         }
 
-        // Strict final safety invariant: NEVER return a trailing hasant
-        stripTrailingHasants(out);
+        // Only strip an accidental implicit trailing hasant (e.g., trailing "rr");
+        // preserve explicit hasant when user typed "hs" or ",,".
+        if (!lastHasantExplicit) {
+            stripTrailingHasants(out);
+        }
         return out.toString();
+    }
+
+    /**
+     * Parses input and guarantees no trailing hasant unless the raw input explicitly ends with "hs" or ",,".
+     */
+    public static String parseForDisplay(String rawInput) {
+        if (rawInput == null || rawInput.isEmpty()) {
+            return "";
+        }
+        String parsed = parse(rawInput);
+        if (endsWithExplicitHasant(rawInput)) {
+            return parsed;
+        }
+        return stripTrailingHasant(parsed);
+    }
+
+    public static boolean endsWithExplicitHasant(String rawInput) {
+        if (rawInput == null || rawInput.length() < 2) {
+            return false;
+        }
+        return rawInput.endsWith("hs") || rawInput.endsWith(",,");
     }
 
     /**
@@ -190,7 +374,6 @@ public final class AvroParser {
         if (last == HASANT) {
             return false;
         }
-        // Bengali consonant range U+0995..U+09B9 and nukta-formed U+09DC..U+09DF
         return (last >= '\u0995' && last <= '\u09B9')
                 || (last >= '\u09DC' && last <= '\u09DF');
     }
@@ -199,6 +382,21 @@ public final class AvroParser {
         return c == '.' || c == ',' || c == '?' || c == '!' || c == '।'
                 || c == ';' || c == '"' || c == '\'' || c == '(' || c == ')'
                 || c == '-' || c == '/' || c == '\\';
+    }
+
+    private static boolean isVowelAt(String s, int i, int len) {
+        return i < len && matchVowel(s, i, len) != null;
+    }
+
+    private static boolean startsWithConsonant(String s, int i, int len) {
+        if (i >= len) {
+            return false;
+        }
+        char c = s.charAt(i);
+        if (c == 'w' || c == 'y' || c == 'Z') {
+            return true;
+        }
+        return matchConjunct(s, i, len) != null || matchConsonant(s, i, len) != null;
     }
 
     private static VowelMatch matchVowel(String s, int i, int len) {
@@ -214,13 +412,9 @@ public final class AvroParser {
                 case "oi":
                 case "OI":
                     return new VowelMatch("\u0990", "\u09C8", 2, false); // ঐ / ৈ
-                case "ou":
                 case "OU":
+                case "ou":
                     return new VowelMatch("\u0994", "\u09CC", 2, false); // ঔ / ৌ
-                case "ee":
-                    return new VowelMatch("\u0988", "\u09C0", 2, false); // ঈ / ী
-                case "oo":
-                    return new VowelMatch("\u098A", "\u09C2", 2, false); // ঊ / ূ
             }
         }
 
@@ -249,17 +443,71 @@ public final class AvroParser {
         }
     }
 
-    private static ConsonantMatch matchConsonant(String s, int i, int len) {
+    private static ConjunctMatch matchConjunct(String s, int i, int len) {
+        // Length 4 first
+        if (i + 3 < len) {
+            String quad = s.substring(i, i + 4);
+            switch (quad) {
+                case "NGch":
+                    return new ConjunctMatch("\u099E\u09CD\u099B", 4, true); // ঞ্ছ
+                case "NGjh":
+                    return new ConjunctMatch("\u099E\u09CD\u099D", 4, true); // ঞ্ঝ
+            }
+        }
+
+        // Length 3
         if (i + 2 < len) {
             String tri = s.substring(i, i + 3);
             switch (tri) {
-                case "chh":
-                    return new ConsonantMatch("\u099B", 3, true); // ছ
-                case "kkh":
                 case "kSh":
-                    return new ConsonantMatch("\u0995\u09CD\u09B7", 3, true); // ক্ষ
+                case "kkh":
+                    return new ConjunctMatch("\u0995\u09CD\u09B7", 3, true); // ক্ষ
+                case "nch":
+                    return new ConjunctMatch("\u099E\u09CD\u099B", 3, true); // ঞ্ছ
+                case "njh":
+                    return new ConjunctMatch("\u099E\u09CD\u099D", 3, true); // ঞ্ঝ
+                case "NGj":
+                    return new ConjunctMatch("\u099E\u09CD\u099C", 3, true); // ঞ্জ
+                case "NGc":
+                    return new ConjunctMatch("\u099E\u09CD\u099A", 3, true); // ঞ্চ
+                case "Ngg":
+                    return new ConjunctMatch("\u0999\u09CD\u0997", 3, true); // ঙ্গ
+                case "SHN":
+                case "ShN":
+                    return new ConjunctMatch("\u09B7\u09CD\u09A3", 3, true); // ষ্ণ
+                case "jNG":
+                    return new ConjunctMatch("\u099C\u09CD\u099E", 3, true); // জ্ঞ
             }
         }
+
+        // Length 2
+        if (i + 1 < len) {
+            String di = s.substring(i, i + 2);
+            switch (di) {
+                case "hm":
+                    return new ConjunctMatch("\u09B9\u09CD\u09AE", 2, true); // হ্ম
+                case "nj":
+                    return new ConjunctMatch("\u099E\u09CD\u099C", 2, true); // ঞ্জ
+                case "nk":
+                    return new ConjunctMatch("\u0999\u09CD\u0995", 2, true); // ঙ্ক
+                case "ng":
+                    // "ng" followed by a vowel produces ঙ্গ; otherwise falls through to ং
+                    if (isVowelAt(s, i + 2, len)) {
+                        return new ConjunctMatch("\u0999\u09CD\u0997", 2, true); // ঙ্গ
+                    }
+                    return null;
+                case "ND":
+                    return new ConjunctMatch("\u09A3\u09CD\u09A1", 2, true); // ণ্ড
+                case "nc":
+                    return new ConjunctMatch("\u099E\u09CD\u099A", 2, true); // ঞ্চ
+                case "gg":
+                    return new ConjunctMatch("\u099C\u09CD\u099E", 2, true); // জ্ঞ
+            }
+        }
+        return null;
+    }
+
+    private static ConsonantMatch matchConsonant(String s, int i, int len) {
         if (i + 1 < len) {
             String di = s.substring(i, i + 2);
             switch (di) {
@@ -270,7 +518,7 @@ public final class AvroParser {
                 case "Ng":
                     return new ConsonantMatch("\u0999", 2, true); // ঙ
                 case "ch":
-                    return new ConsonantMatch("\u099A", 2, true); // চ
+                    return new ConsonantMatch("\u099B", 2, true); // ছ
                 case "jh":
                     return new ConsonantMatch("\u099D", 2, true); // ঝ
                 case "NG":
@@ -340,7 +588,6 @@ public final class AvroParser {
             case 'M':
                 return new ConsonantMatch("\u09AE", 1, true); // ম
             case 'z':
-            case 'Z':
                 return new ConsonantMatch("\u09AF", 1, true); // য
             case 'Y':
                 return new ConsonantMatch("\u09DF", 1, true); // য়
@@ -377,6 +624,18 @@ public final class AvroParser {
             this.kar = kar;
             this.consumed = consumed;
             this.isInherentO = isInherentO;
+        }
+    }
+
+    private static final class ConjunctMatch {
+        final String bengali;
+        final int consumed;
+        final boolean canFormConjunct;
+
+        ConjunctMatch(String bengali, int consumed, boolean canFormConjunct) {
+            this.bengali = bengali;
+            this.consumed = consumed;
+            this.canFormConjunct = canFormConjunct;
         }
     }
 

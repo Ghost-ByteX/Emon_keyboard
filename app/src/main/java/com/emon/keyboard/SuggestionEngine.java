@@ -19,39 +19,6 @@ import java.util.Set;
  */
 public final class SuggestionEngine {
 
-    private static final String[] EN_WORDS = {
-            // Top high-frequency & conversational words (ordered roughly by common priority)
-            "hello", "help", "held", "here", "her", "hey", "he", "have", "has", "had", "how",
-            "home", "hope", "happy", "hard", "hand", "heart", "head", "hear", "high", "history",
-            "the", "that", "this", "there", "their", "they", "them", "then", "than", "thank", "thanks",
-            "think", "thing", "things", "time", "today", "tomorrow", "tonight", "together", "true", "try",
-            "you", "your", "yours", "yes", "year", "years", "yesterday", "young", "yet",
-            "and", "are", "about", "after", "again", "all", "also", "always", "am", "amazing", "an", "any",
-            "for", "from", "friend", "friends", "free", "feel", "fine", "first", "find", "food", "fun",
-            "with", "what", "when", "where", "who", "why", "will", "would", "want", "work", "world", "word",
-            "good", "great", "going", "go", "got", "get", "give", "girl", "guy", "game", "god",
-            "love", "like", "life", "live", "look", "long", "little", "learn", "letter", "light", "line",
-            "my", "me", "more", "make", "made", "many", "much", "morning", "money", "music", "mobile",
-            "can", "come", "could", "call", "care", "check", "change", "city", "clean", "cool", "code",
-            "not", "now", "new", "nice", "need", "never", "name", "next", "night", "nothing", "number",
-            "please", "people", "person", "phone", "photo", "place", "plan", "play", "point", "post",
-            "sorry", "some", "something", "sometimes", "soon", "start", "stay", "still", "stop", "study",
-            "bangla", "bangladesh", "best", "better", "back", "beautiful", "because", "been", "before", "believe",
-            "day", "days", "dear", "do", "does", "done", "doing", "down", "dream", "drink",
-            "emon", "email", "english", "enjoy", "enough", "every", "everyone", "everything", "example",
-            "family", "fast", "favorite", "feeling", "follow", "forget", "future",
-            "keyboard", "keep", "kind", "know", "known",
-            "message", "mind", "minute", "miss", "moment", "month", "most", "mother", "move",
-            "okay", "ok", "one", "only", "open", "other", "our", "out", "over",
-            "really", "ready", "read", "real", "remember", "reply", "right", "room", "run",
-            "see", "send", "share", "she", "should", "show", "simple", "since", "sleep", "smile",
-            "talk", "tell", "text", "typing", "type", "take", "tea", "team", "today", "trust",
-            "understand", "update", "use", "useful", "user",
-            "very", "video", "view", "visit", "voice",
-            "wait", "wake", "walk", "watch", "water", "way", "we", "weather", "week", "welcome", "well",
-            "what", "where", "which", "while", "who", "wish", "without", "wonderful", "write"
-    };
-
     private static final class BnEntry {
         final String bn;
         final String romanKey;
@@ -130,7 +97,8 @@ public final class SuggestionEngine {
             new BnEntry("জন্য", "jonno"),
             new BnEntry("জীবন", "jibon"),
             new BnEntry("ঠিক", "thik"),
-            new BnEntry("ঠান্ডা", "thanda"),
+            new BnEntry("ঠাণ্ডা", "thanda"),
+            new BnEntry("ব্যস্ত", "byasto"),
             new BnEntry("ডাক", "dak"),
             new BnEntry("ঢাকা", "dhaka"),
             new BnEntry("ধন্যবাদ", "dhonnobad"),
@@ -194,19 +162,58 @@ public final class SuggestionEngine {
     static {
         // English next-word predictions (middle element is best match when rendered)
         EN_BIGRAMS.put("i", Arrays.asList("love", "am", "have"));
+        EN_BIGRAMS.put("you", Arrays.asList("know", "are", "can"));
+        EN_BIGRAMS.put("we", Arrays.asList("can", "are", "will"));
+        EN_BIGRAMS.put("they", Arrays.asList("have", "are", "will"));
+        EN_BIGRAMS.put("he", Arrays.asList("was", "is", "has"));
+        EN_BIGRAMS.put("she", Arrays.asList("was", "is", "has"));
+        EN_BIGRAMS.put("it", Arrays.asList("was", "is", "will"));
+        EN_BIGRAMS.put("this", Arrays.asList("was", "is", "morning"));
+        EN_BIGRAMS.put("that", Arrays.asList("sounds", "is", "was"));
         EN_BIGRAMS.put("hello", Arrays.asList("everyone", "there", "world"));
         EN_BIGRAMS.put("hi", Arrays.asList("friends", "there", "everyone"));
+        EN_BIGRAMS.put("hey", Arrays.asList("friend", "there", "how"));
         EN_BIGRAMS.put("how", Arrays.asList("is", "are", "was"));
         EN_BIGRAMS.put("are", Arrays.asList("they", "you", "we"));
+        EN_BIGRAMS.put("is", Arrays.asList("good", "not", "the"));
+        EN_BIGRAMS.put("was", Arrays.asList("very", "a", "great"));
         EN_BIGRAMS.put("thank", Arrays.asList("god", "you", "everyone"));
+        EN_BIGRAMS.put("thanks", Arrays.asList("for", "a", "bro"));
         EN_BIGRAMS.put("good", Arrays.asList("night", "morning", "luck"));
+        EN_BIGRAMS.put("happy", Arrays.asList("new", "birthday", "to"));
         EN_BIGRAMS.put("see", Arrays.asList("soon", "you", "later"));
         EN_BIGRAMS.put("love", Arrays.asList("my", "you", "this"));
+        EN_BIGRAMS.put("like", Arrays.asList("this", "to", "it"));
+        EN_BIGRAMS.put("want", Arrays.asList("some", "to", "you"));
+        EN_BIGRAMS.put("need", Arrays.asList("your", "to", "help"));
         EN_BIGRAMS.put("what", Arrays.asList("about", "is", "are"));
         EN_BIGRAMS.put("where", Arrays.asList("is", "are", "do"));
+        EN_BIGRAMS.put("when", Arrays.asList("do", "will", "are"));
+        EN_BIGRAMS.put("who", Arrays.asList("are", "is", "will"));
+        EN_BIGRAMS.put("why", Arrays.asList("not", "are", "is"));
+        EN_BIGRAMS.put("can", Arrays.asList("we", "you", "i"));
+        EN_BIGRAMS.put("could", Arrays.asList("we", "you", "i"));
+        EN_BIGRAMS.put("will", Arrays.asList("be", "you", "do"));
+        EN_BIGRAMS.put("would", Arrays.asList("be", "you", "like"));
         EN_BIGRAMS.put("please", Arrays.asList("send", "help", "check"));
+        EN_BIGRAMS.put("sorry", Arrays.asList("about", "for", "i"));
         EN_BIGRAMS.put("have", Arrays.asList("fun", "a", "you"));
         EN_BIGRAMS.put("my", Arrays.asList("friend", "name", "phone"));
+        EN_BIGRAMS.put("your", Arrays.asList("friend", "name", "day"));
+        EN_BIGRAMS.put("our", Arrays.asList("home", "team", "work"));
+        EN_BIGRAMS.put("very", Arrays.asList("nice", "good", "well"));
+        EN_BIGRAMS.put("so", Arrays.asList("good", "much", "happy"));
+        EN_BIGRAMS.put("take", Arrays.asList("it", "care", "a"));
+        EN_BIGRAMS.put("let", Arrays.asList("us", "me", "it"));
+        EN_BIGRAMS.put("welcome", Arrays.asList("back", "to", "home"));
+        EN_BIGRAMS.put("best", Arrays.asList("of", "wishes", "friend"));
+        EN_BIGRAMS.put("all", Arrays.asList("good", "the", "my"));
+        EN_BIGRAMS.put("do", Arrays.asList("not", "you", "it"));
+        EN_BIGRAMS.put("not", Arrays.asList("yet", "sure", "now"));
+        EN_BIGRAMS.put("yes", Arrays.asList("sir", "please", "of"));
+        EN_BIGRAMS.put("no", Arrays.asList("thanks", "problem", "worries"));
+        EN_BIGRAMS.put("ok", Arrays.asList("thanks", "fine", "good"));
+        EN_BIGRAMS.put("okay", Arrays.asList("thanks", "fine", "great"));
 
         // Bengali next-word predictions (exact requested example: after "আমি " -> তোমাকে, ভালো, আছি)
         BN_BIGRAMS.put("আমি", Arrays.asList("তোমাকে", "ভালো", "আছি"));
@@ -241,7 +248,7 @@ public final class SuggestionEngine {
 
         if (currentWord != null && !currentWord.isEmpty()) {
             if (mode == Mode.EN) {
-                return arrangeThreeCenterBest(matchEnglish(currentWord, safeLearned));
+                return getEnglishSuggestions(currentWord, safeLearned);
             } else if (mode == Mode.BANGLA) {
                 return arrangeThreeCenterBest(matchBanglaFixed(currentWord, safeLearned));
             } else {
@@ -274,30 +281,73 @@ public final class SuggestionEngine {
         }
     }
 
-    private static List<String> matchEnglish(String prefix, List<KeyboardPrefs.LearnedWord> learnedWords) {
-        String lower = prefix.toLowerCase(Locale.US);
-        boolean capitalize = Character.isUpperCase(prefix.charAt(0));
-        Set<String> out = new LinkedHashSet<>(3);
+    /**
+     * EN mode prefix matching:
+     * - Slot 0: exact typed word as-is
+     * - Slots 1 & 2: personal dictionary matches first, then highest-frequency English dictionary matches
+     *   following the typing capitalization style (hel -> hello, help; Hel -> Hello, Help; HEL -> HELLO, HELP).
+     * - No match: show only the typed word.
+     */
+    private static String[] getEnglishSuggestions(String typed, List<KeyboardPrefs.LearnedWord> learnedWords) {
+        String lower = typed.toLowerCase(Locale.US);
+        Set<String> matches = new LinkedHashSet<>(2);
 
-        // Learned personal dictionary words always come first
+        // 1. Personal dictionary words appear BEFORE built-in dictionary words
         for (KeyboardPrefs.LearnedWord lw : learnedWords) {
-            if (lw.word != null && isAsciiWord(lw.word) && lw.word.toLowerCase(Locale.US).startsWith(lower)) {
-                out.add(capitalize ? capitalizeFirst(lw.word) : lw.word);
-                if (out.size() >= 3) {
-                    return new ArrayList<>(out);
+            if (lw.word != null && isAsciiWord(lw.word)) {
+                String lwLower = lw.word.toLowerCase(Locale.US);
+                if (lwLower.startsWith(lower) && !lwLower.equals(lower)) {
+                    matches.add(EnglishDictionary.applyCasePattern(lw.word, typed));
+                    if (matches.size() >= 2) {
+                        break;
+                    }
                 }
             }
         }
 
-        for (String word : EN_WORDS) {
-            if (word.startsWith(lower)) {
-                out.add(capitalize ? capitalizeFirst(word) : word);
-                if (out.size() >= 3) {
-                    break;
+        // 2. Built-in 12,000+ frequency-ranked dictionary
+        if (matches.size() < 2) {
+            List<String> dictMatches = EnglishDictionary.getTopPrefixMatches(lower, 4, lower);
+            for (String candidate : dictMatches) {
+                String cased = EnglishDictionary.applyCasePattern(candidate, typed);
+                if (!cased.equalsIgnoreCase(typed)) {
+                    matches.add(cased);
+                    if (matches.size() >= 2) {
+                        break;
+                    }
                 }
             }
         }
-        return new ArrayList<>(out);
+
+        List<String> list = new ArrayList<>(matches);
+        String second = list.size() > 0 ? list.get(0) : "";
+        String third = list.size() > 1 ? list.get(1) : "";
+        return new String[]{typed, second, third};
+    }
+
+    private static String matchSingleEnglishDictionaryWord(String typed, List<KeyboardPrefs.LearnedWord> learnedWords) {
+        String lower = typed.toLowerCase(Locale.US);
+
+        // Personal dictionary English words take priority
+        for (KeyboardPrefs.LearnedWord lw : learnedWords) {
+            if (lw.word != null && isAsciiWord(lw.word)) {
+                String lwLower = lw.word.toLowerCase(Locale.US);
+                if (lwLower.startsWith(lower) && !lwLower.equals(lower)) {
+                    return EnglishDictionary.applyCasePattern(lw.word, typed);
+                }
+            }
+        }
+
+        // Exact-or-prefix match from the 12,000+ word dictionary (prefer completion when available)
+        List<String> completions = EnglishDictionary.getTopPrefixMatches(lower, 1, lower);
+        if (!completions.isEmpty()) {
+            return EnglishDictionary.applyCasePattern(completions.get(0), typed);
+        }
+        List<String> exact = EnglishDictionary.getTopPrefixMatches(lower, 1, null);
+        if (!exact.isEmpty()) {
+            return EnglishDictionary.applyCasePattern(exact.get(0), typed);
+        }
+        return "";
     }
 
     private static List<String> matchBanglaFixed(String prefix, List<KeyboardPrefs.LearnedWord> learnedWords) {
@@ -328,25 +378,25 @@ public final class SuggestionEngine {
      * In Avro mode when typing Latin letters:
      * - Slot 0 (left): exact English text typed (never converted)
      * - Slot 1 (middle, bold, default): best Bengali conversion (learned words first)
-     * - Slot 2 (right): secondary suggestion
+     * - Slot 2 (right): English dictionary match (empty if no dictionary match)
      */
     private static String[] getAvroSuggestions(String input, List<KeyboardPrefs.LearnedWord> learnedWords) {
         boolean hasAsciiLetter = containsAsciiLetter(input);
-        List<String> bnMatches = matchAvroBanglaCandidates(input, hasAsciiLetter ? 2 : 3, learnedWords);
+        List<String> bnMatches = matchAvroBanglaCandidates(input, hasAsciiLetter ? 1 : 3, learnedWords);
 
         if (!hasAsciiLetter) {
             return arrangeThreeCenterBest(bnMatches);
         }
 
         String primaryBn = bnMatches.size() > 0 ? bnMatches.get(0) : "";
-        String secondaryBn = bnMatches.size() > 1 ? bnMatches.get(1) : "";
-        return new String[]{input, primaryBn, secondaryBn};
+        String enDictMatch = matchSingleEnglishDictionaryWord(input, learnedWords);
+        return new String[]{input, primaryBn, enDictMatch};
     }
 
     private static List<String> matchAvroBanglaCandidates(String latinPrefix, int limit,
                                                           List<KeyboardPrefs.LearnedWord> learnedWords) {
         String lowerLatin = latinPrefix.toLowerCase(Locale.US);
-        String bnPrefix = AvroParser.stripTrailingHasant(AvroParser.parse(latinPrefix));
+        String bnPrefix = AvroParser.parseForDisplay(latinPrefix);
         Set<String> out = new LinkedHashSet<>(limit);
 
         // 0. Learned personal dictionary words matching Roman key, Bengali prefix, or English text come FIRST
@@ -467,12 +517,5 @@ public final class SuggestionEngine {
                 list.size() > 1 ? list.get(1) : "",
                 list.size() > 2 ? list.get(2) : ""
         };
-    }
-
-    private static String capitalizeFirst(String word) {
-        if (word.isEmpty()) {
-            return word;
-        }
-        return Character.toUpperCase(word.charAt(0)) + word.substring(1);
     }
 }

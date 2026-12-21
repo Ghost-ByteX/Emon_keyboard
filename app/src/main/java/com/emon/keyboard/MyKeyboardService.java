@@ -259,6 +259,8 @@ public class MyKeyboardService extends InputMethodService {
     public void onCreate() {
         super.onCreate();
         activeServiceRef = new WeakReference<>(this);
+        final Context appContext = getApplicationContext();
+        new Thread(() -> EnglishDictionary.init(appContext), "emon-dict-init").start();
         loadThemePrefs();
         loadSizePrefs();
         hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
@@ -2094,7 +2096,7 @@ public class MyKeyboardService extends InputMethodService {
 
         if (isAvro && !isSymbolsPanel) {
             avroComposingBuffer.append(keyLabel);
-            String bengali = AvroParser.stripTrailingHasant(AvroParser.parse(avroComposingBuffer.toString()));
+            String bengali = AvroParser.parseForDisplay(avroComposingBuffer.toString());
             ic.beginBatchEdit();
             if (!bengali.isEmpty()) {
                 ic.setComposingText(bengali, 1);
@@ -2215,7 +2217,7 @@ public class MyKeyboardService extends InputMethodService {
         if (!isPasswordField) {
             if (currentMode == Mode.AVRO && avroComposingBuffer.length() > 0) {
                 String romanKey = avroComposingBuffer.toString();
-                String bnWord = AvroParser.stripTrailingHasant(AvroParser.parse(romanKey));
+                String bnWord = AvroParser.parseForDisplay(romanKey);
                 KeyboardPrefs.recordTypedWord(this, bnWord, romanKey);
             } else if (ic != null) {
                 String typedWord = extractCurrentWordBeforeCursor(ic);
@@ -2231,6 +2233,25 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void onPunctuationPressed(String punctuation) {
+        if (currentMode == Mode.AVRO && !isSymbolsPanel) {
+            if (":".equals(punctuation) || "^".equals(punctuation) || "`".equals(punctuation)) {
+                onCharacterKeyPressed(punctuation, true);
+                return;
+            }
+            if (",".equals(punctuation)) {
+                InputConnection ic = getCurrentInputConnection();
+                if (avroComposingBuffer.length() == 0 && !hasActiveComposing && ic != null) {
+                    CharSequence before = ic.getTextBeforeCursor(1, 0);
+                    if (before != null && before.length() == 1 && before.charAt(0) == ',') {
+                        ic.deleteSurroundingText(1, 0);
+                        ic.commitText(String.valueOf(AvroParser.HASANT), 1);
+                        lastSpaceTapTimeMs = 0L;
+                        refreshSuggestions();
+                        return;
+                    }
+                }
+            }
+        }
         commitPendingAvro();
         commitDirectText(punctuation);
         lastSpaceTapTimeMs = 0L;
@@ -2285,7 +2306,7 @@ public class MyKeyboardService extends InputMethodService {
                     hasActiveComposing = false;
                 }
             } else {
-                String bengali = AvroParser.stripTrailingHasant(AvroParser.parse(avroComposingBuffer.toString()));
+                String bengali = AvroParser.parseForDisplay(avroComposingBuffer.toString());
                 if (!bengali.isEmpty()) {
                     ic.setComposingText(bengali, 1);
                     hasActiveComposing = true;
@@ -2443,7 +2464,7 @@ public class MyKeyboardService extends InputMethodService {
         }
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) {
-            String bengali = AvroParser.stripTrailingHasant(AvroParser.parse(avroComposingBuffer.toString()));
+            String bengali = AvroParser.parseForDisplay(avroComposingBuffer.toString());
             ic.beginBatchEdit();
             if (!bengali.isEmpty()) {
                 ic.commitText(bengali, 1);
