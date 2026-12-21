@@ -1,29 +1,20 @@
 package com.emon.keyboard;
 
-import android.Manifest;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
-import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -44,6 +35,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.emon.keyboard.KeyboardLayouts.Mode;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,9 +60,8 @@ public class MyKeyboardService extends InputMethodService {
     private static final long SYMBOLS_LONG_PRESS_MS = 400L;
     private static final long VOICE_LONG_PRESS_MS = 650L;
     private static final long ENTER_ONE_HAND_LONG_PRESS_MS = 500L;
-    private static final long VOICE_SILENCE_MS = 3000L;
-    private static final long VOICE_RESTART_DELAY_MS = 350L;
-    private static final String VOICE_LOG_TAG = "EMON_VOICE";
+
+    private static volatile WeakReference<MyKeyboardService> activeServiceRef;
 
     private Mode currentMode = Mode.EN;
     private boolean isShifted = false;
@@ -80,7 +71,6 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isNumpadPanel = false;
     private boolean isEmojiPanel = false;
     private boolean isClipboardPanel = false;
-    private boolean isVoicePanel = false;
     private boolean isPasswordField = false;
 
     private boolean hapticEnabled = true;
@@ -107,14 +97,6 @@ public class MyKeyboardService extends InputMethodService {
     private boolean enterLongPressTriggered = false;
     private boolean keyLongPressTriggered = false;
     private Runnable pendingKeyLongPress;
-
-    private SpeechRecognizer speechRecognizer;
-    private VoiceOverlayView voiceOverlayView;
-    private boolean triedBnInFallback = false;
-    private int voiceSessionId = 0;
-    private String lastPartialTranscript = "";
-    private Runnable pendingVoiceStartRunnable;
-    private String activeSpeechLanguage = KeyboardPrefs.VOICE_LANG_BN;
 
     private ClipboardManager clipboardManager;
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener =
@@ -276,6 +258,7 @@ public class MyKeyboardService extends InputMethodService {
     @Override
     public void onCreate() {
         super.onCreate();
+        activeServiceRef = new WeakReference<>(this);
         loadThemePrefs();
         loadSizePrefs();
         hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
@@ -299,9 +282,9 @@ public class MyKeyboardService extends InputMethodService {
         repeatHandler.removeCallbacks(micLongPressRunnable);
         repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
-        cancelPendingVoiceStart();
-        voiceSessionId++;
-        destroySpeechRecognizer();
+        if (activeServiceRef != null && activeServiceRef.get() == this) {
+            activeServiceRef.clear();
+        }
         if (numpadPanelView != null) {
             numpadPanelView.cancelPendingLongPress();
         }
@@ -401,9 +384,6 @@ public class MyKeyboardService extends InputMethodService {
         }
         if (numpadPanelView != null) {
             numpadPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
-        }
-        if (voiceOverlayView != null) {
-            voiceOverlayView.applyThemeStyle(activeTheme, cornerRadiusDp, keyOpacityPercent, hasPhotoBg);
         }
         applyOneHandThemeColors();
 
@@ -590,33 +570,6 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        voiceOverlayView = new VoiceOverlayView(this, new VoiceOverlayView.Listener() {
-            @Override
-            public void onCancelRequested() {
-                closeVoicePanel();
-            }
-
-            @Override
-            public void onRetryRequested() {
-                startVoiceRecognition();
-            }
-
-            @Override
-            public void onToggleLanguageRequested() {
-                toggleVoiceLanguage();
-            }
-
-            @Override
-            public void onOpenSettingsRequested() {
-                openAppSettingsScreen();
-            }
-        });
-        voiceOverlayView.setVisibility(View.GONE);
-        rootContainer.addView(voiceOverlayView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                computePanelHeightPx()
-        ));
-
         applyOneHandLayout();
         applyRootBottomPadding();
         applyThemeToAllViews();
@@ -770,13 +723,6 @@ public class MyKeyboardService extends InputMethodService {
                 clipboardPanelView.setLayoutParams(lp);
             }
         }
-        if (voiceOverlayView != null) {
-            ViewGroup.LayoutParams lp = voiceOverlayView.getLayoutParams();
-            if (lp != null) {
-                lp.height = panelH;
-                voiceOverlayView.setLayoutParams(lp);
-            }
-        }
     }
 
     @Override
@@ -796,11 +742,14 @@ public class MyKeyboardService extends InputMethodService {
             updateAutoCapitalization(false);
             applyThemeToAllViews();
             refreshSuggestions();
-
-            if (KeyboardPrefs.consumePendingVoiceStart(this) && hasRecordAudioPermission()) {
-                openAndStartVoiceTyping();
-            }
         }
+        commitPendingVoiceTextIfReady();
+    }
+
+    @Override
+    public void onWindowShown() {
+        super.onWindowShown();
+        commitPendingVoiceTextIfReady();
     }
 
     @Override
@@ -811,7 +760,6 @@ public class MyKeyboardService extends InputMethodService {
         repeatHandler.removeCallbacks(micLongPressRunnable);
         repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
-        closeVoicePanelInternal();
         if (numpadPanelView != null) {
             numpadPanelView.cancelPendingLongPress();
         }
@@ -919,7 +867,6 @@ public class MyKeyboardService extends InputMethodService {
 
         btnClipboardToggle = createToolbarChip("📋", 0.78f, () -> {
             commitPendingAvro();
-            closeVoicePanelInternal();
             captureCurrentClipboardItem();
             isEmojiPanel = false;
             isSymbolsPanel = false;
@@ -975,7 +922,6 @@ public class MyKeyboardService extends InputMethodService {
                     animateKeyUp(v);
                     if (!symbolsLongPressTriggered) {
                         commitPendingAvro();
-                        closeVoicePanelInternal();
                         isEmojiPanel = false;
                         isClipboardPanel = false;
                         if (isNumpadPanel || isSymbolsPanel) {
@@ -1209,12 +1155,12 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void updateToolbarState() {
-        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel || isVoicePanel;
+        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel;
         styleToolbarChip(chipEn, currentMode == Mode.EN && !anyOverlay, true);
         styleToolbarChip(chipBangla, currentMode == Mode.BANGLA && !anyOverlay, true);
         styleToolbarChip(chipAvro, currentMode == Mode.AVRO && !anyOverlay, true);
         styleToolbarChip(btnClipboardToggle, isClipboardPanel, false);
-        styleToolbarChip(btnMicToggle, isVoicePanel, false);
+        styleToolbarChip(btnMicToggle, false, false);
 
         boolean symOrNumpad = isSymbolsPanel || isNumpadPanel;
         if (btnSymbolsToggle != null) {
@@ -1223,7 +1169,7 @@ public class MyKeyboardService extends InputMethodService {
         }
 
         boolean showSuggestions = !isPasswordField && !isEmojiPanel && !isClipboardPanel
-                && !isNumpadPanel && !isVoicePanel;
+                && !isNumpadPanel;
         if (suggestionBar != null) {
             suggestionBar.setVisibility(showSuggestions ? View.VISIBLE : View.GONE);
         }
@@ -1252,7 +1198,6 @@ public class MyKeyboardService extends InputMethodService {
 
     private void openNumpadPanel() {
         commitPendingAvro();
-        closeVoicePanelInternal();
         isEmojiPanel = false;
         isClipboardPanel = false;
         isSymbolsPanel = false;
@@ -1264,7 +1209,6 @@ public class MyKeyboardService extends InputMethodService {
 
     private void switchToMode(Mode newMode) {
         commitPendingAvro();
-        closeVoicePanelInternal();
         currentMode = newMode;
         isShifted = false;
         isCapsLocked = false;
@@ -1279,373 +1223,51 @@ public class MyKeyboardService extends InputMethodService {
         refreshSuggestions();
     }
 
-    // ---- Voice Typing (SpeechRecognizer) ----
+    // ---- Voice Typing (trampoline Activity -> RecognizerIntent.ACTION_RECOGNIZE_SPEECH) ----
 
-    private boolean hasRecordAudioPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return true;
-        }
-        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    private void launchVoicePermissionPrompt() {
-        try {
-            Intent intent = new Intent(this, VoicePermissionActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception ignored) {
-            Toast.makeText(this, R.string.voice_permission_message, Toast.LENGTH_LONG).show();
+    static void deliverVoiceResultIfActive() {
+        WeakReference<MyKeyboardService> ref = activeServiceRef;
+        MyKeyboardService service = ref != null ? ref.get() : null;
+        if (service != null) {
+            service.repeatHandler.post(service::commitPendingVoiceTextIfReady);
         }
     }
 
-    private void openAppSettingsScreen() {
-        try {
-            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.fromParts("package", getPackageName(), null));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception ignored) {
+    private void commitPendingVoiceTextIfReady() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) {
+            return;
         }
+        String spoken = KeyboardPrefs.consumePendingVoiceText(this);
+        if (spoken == null || spoken.isEmpty()) {
+            return;
+        }
+        commitPendingAvro();
+        commitDirectText(spoken + " ");
+        lastSpaceTapTimeMs = 0L;
+        updateAutoCapitalization(true);
+        refreshSuggestions();
     }
 
     private void onMicButtonTapped() {
-        if (isVoicePanel) {
-            closeVoicePanel();
-            return;
-        }
-        if (!hasRecordAudioPermission()) {
-            launchVoicePermissionPrompt();
-            return;
-        }
-        openAndStartVoiceTyping();
-    }
-
-    private void openAndStartVoiceTyping() {
         commitPendingAvro();
-        triedBnInFallback = false;
-        isEmojiPanel = false;
-        isClipboardPanel = false;
-        isNumpadPanel = false;
-        isSymbolsPanel = false;
-        isVoicePanel = true;
-        updateToolbarState();
-        rebuildKeyboardBody();
-        startVoiceRecognition(KeyboardPrefs.getVoiceLanguage(this));
+        try {
+            Intent intent = new Intent(this, VoiceInputActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.voice_activity_not_found, Toast.LENGTH_LONG).show();
+        }
     }
 
     private void toggleVoiceLanguage() {
         String nextLang = KeyboardPrefs.toggleVoiceLanguage(this);
-        triedBnInFallback = false;
         boolean isBn = KeyboardPrefs.isBanglaVoiceLanguage(nextLang);
         Toast.makeText(
                 this,
                 isBn ? R.string.voice_lang_switched_bn : R.string.voice_lang_switched_en,
                 Toast.LENGTH_SHORT
         ).show();
-        if (voiceOverlayView != null) {
-            voiceOverlayView.setLanguageLabel(nextLang);
-        }
-        if (isVoicePanel) {
-            startVoiceRecognition(nextLang);
-        }
-    }
-
-    private void startVoiceRecognition() {
-        triedBnInFallback = false;
-        startVoiceRecognition(KeyboardPrefs.getVoiceLanguage(this));
-    }
-
-    private void cancelPendingVoiceStart() {
-        if (pendingVoiceStartRunnable != null) {
-            repeatHandler.removeCallbacks(pendingVoiceStartRunnable);
-            pendingVoiceStartRunnable = null;
-        }
-    }
-
-    private void startVoiceRecognition(String requestedLang) {
-        startVoiceRecognition(requestedLang, speechRecognizer != null ? VOICE_RESTART_DELAY_MS : 0L);
-    }
-
-    private void startVoiceRecognition(String requestedLang, long delayMs) {
-        cancelPendingVoiceStart();
-        final int sessionId = ++voiceSessionId;
-        lastPartialTranscript = "";
-
-        // Always tear down any previous recognizer before scheduling the next bind
-        destroySpeechRecognizer();
-
-        if (!isVoicePanel || voiceOverlayView == null) {
-            return;
-        }
-
-        final String lang = (requestedLang != null && !requestedLang.isEmpty())
-                ? requestedLang
-                : KeyboardPrefs.VOICE_LANG_BN;
-        activeSpeechLanguage = lang;
-
-        String hint = KeyboardPrefs.VOICE_LANG_BN_IN.equals(lang)
-                ? getString(R.string.voice_fallback_bn_in_hint)
-                : null;
-        voiceOverlayView.showListening(lang, hint);
-
-        pendingVoiceStartRunnable = () -> {
-            pendingVoiceStartRunnable = null;
-            if (!isVoicePanel || voiceOverlayView == null || sessionId != voiceSessionId) {
-                return;
-            }
-            if (!hasRecordAudioPermission()) {
-                voiceOverlayView.showError(
-                        getString(R.string.voice_permission_denied_title),
-                        "Permission denied (RECORD_AUDIO)",
-                        true
-                );
-                return;
-            }
-            if (!SpeechRecognizer.isRecognitionAvailable(getApplicationContext())) {
-                voiceOverlayView.showError(
-                        getString(R.string.voice_unavailable),
-                        "Recognizer not available",
-                        false
-                );
-                return;
-            }
-
-            try {
-                final SpeechRecognizer recognizer = SpeechRecognizer.createSpeechRecognizer(getApplicationContext());
-                speechRecognizer = recognizer;
-                recognizer.setRecognitionListener(new RecognitionListener() {
-                    @Override
-                    public void onReadyForSpeech(Bundle params) {
-                    }
-
-                    @Override
-                    public void onBeginningOfSpeech() {
-                    }
-
-                    @Override
-                    public void onRmsChanged(float rmsdB) {
-                    }
-
-                    @Override
-                    public void onBufferReceived(byte[] buffer) {
-                    }
-
-                    @Override
-                    public void onEndOfSpeech() {
-                    }
-
-                    @Override
-                    public void onError(int error) {
-                        // Ignore stale callbacks from an already-finished or cancelled session
-                        if (!isVoicePanel || sessionId != voiceSessionId || recognizer != speechRecognizer) {
-                            return;
-                        }
-                        // End this session and unbind immediately so the service never sends a
-                        // trailing ERROR_SERVER_DISCONNECTED (11) after ERROR_NO_MATCH (7).
-                        voiceSessionId++;
-                        String partialFallback = lastPartialTranscript;
-                        lastPartialTranscript = "";
-                        destroySpeechRecognizer();
-
-                        if (error == SpeechRecognizer.ERROR_NO_MATCH
-                                || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                            Log.w(VOICE_LOG_TAG, "SpeechRecognizer no-match error=" + error + " lang=" + lang);
-                        } else {
-                            Log.e(VOICE_LOG_TAG, "SpeechRecognizer error=" + error + " lang=" + lang);
-                        }
-
-                        // If we already received live partial words before timeout/no-match/disconnect, commit them.
-                        if (isRecoverableWithPartial(error) && !partialFallback.isEmpty()) {
-                            commitPendingAvro();
-                            commitDirectText(partialFallback + " ");
-                            closeVoicePanel();
-                            return;
-                        }
-
-                        // Auto-fallback from bn-BD to bn-IN when unsupported, unavailable, or disconnected.
-                        if (shouldFallbackToBnIn(error, lang, triedBnInFallback)) {
-                            triedBnInFallback = true;
-                            startVoiceRecognition(KeyboardPrefs.VOICE_LANG_BN_IN, VOICE_RESTART_DELAY_MS);
-                            return;
-                        }
-
-                        if (voiceOverlayView != null) {
-                            boolean permDenied = (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS);
-                            String title = permDenied
-                                    ? getString(R.string.voice_permission_denied_title)
-                                    : getString(R.string.voice_error_retry);
-                            String detail = formatVoiceErrorReason(error) + " [" + lang + "]";
-                            voiceOverlayView.showError(title, detail, permDenied);
-                        }
-                    }
-
-                    @Override
-                    public void onResults(Bundle results) {
-                        if (!isVoicePanel || sessionId != voiceSessionId || recognizer != speechRecognizer) {
-                            return;
-                        }
-                        voiceSessionId++;
-                        String partialFallback = lastPartialTranscript;
-                        lastPartialTranscript = "";
-                        destroySpeechRecognizer();
-
-                        ArrayList<String> matches = results != null
-                                ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                                : null;
-                        String spoken = (matches != null && !matches.isEmpty() && matches.get(0) != null)
-                                ? matches.get(0).trim()
-                                : "";
-                        if (spoken.isEmpty()) {
-                            spoken = partialFallback;
-                        }
-
-                        if (!spoken.isEmpty()) {
-                            commitPendingAvro();
-                            commitDirectText(spoken + " ");
-                            closeVoicePanel();
-                        } else if (voiceOverlayView != null) {
-                            voiceOverlayView.showError(
-                                    getString(R.string.voice_error_retry),
-                                    formatVoiceErrorReason(SpeechRecognizer.ERROR_NO_MATCH) + " [" + lang + "]",
-                                    false
-                            );
-                        }
-                    }
-
-                    @Override
-                    public void onPartialResults(Bundle partialResults) {
-                        if (!isVoicePanel || sessionId != voiceSessionId
-                                || recognizer != speechRecognizer
-                                || voiceOverlayView == null || partialResults == null) {
-                            return;
-                        }
-                        ArrayList<String> partials = partialResults
-                                .getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                        if (partials != null && !partials.isEmpty() && partials.get(0) != null) {
-                            String partialText = partials.get(0).trim();
-                            if (!partialText.isEmpty()) {
-                                lastPartialTranscript = partialText;
-                                voiceOverlayView.updatePartialText(partialText);
-                            }
-                        }
-                    }
-
-                    @Override
-                    public void onEvent(int eventType, Bundle params) {
-                    }
-                });
-
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
-                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, VOICE_SILENCE_MS);
-                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, VOICE_SILENCE_MS);
-                intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-                recognizer.startListening(intent);
-            } catch (Exception e) {
-                Log.e(VOICE_LOG_TAG, "Failed to start SpeechRecognizer", e);
-                voiceSessionId++;
-                destroySpeechRecognizer();
-                if (voiceOverlayView != null) {
-                    String reason = e.getMessage() != null && !e.getMessage().isEmpty()
-                            ? e.getMessage()
-                            : e.getClass().getSimpleName();
-                    voiceOverlayView.showError(getString(R.string.voice_error_retry), reason, false);
-                }
-            }
-        };
-
-        if (delayMs > 0L) {
-            repeatHandler.postDelayed(pendingVoiceStartRunnable, delayMs);
-        } else {
-            repeatHandler.post(pendingVoiceStartRunnable);
-        }
-    }
-
-    static boolean shouldFallbackToBnIn(int errorCode, String lang, boolean alreadyTriedBnIn) {
-        return !alreadyTriedBnIn
-                && KeyboardPrefs.VOICE_LANG_BN.equals(lang)
-                && (errorCode == 11 || errorCode == 12 || errorCode == 13);
-    }
-
-    static boolean isRecoverableWithPartial(int errorCode) {
-        return errorCode == SpeechRecognizer.ERROR_NO_MATCH
-                || errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                || errorCode == 11;
-    }
-
-    static String formatVoiceErrorReason(int errorCode) {
-        switch (errorCode) {
-            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
-                return "Network timeout";
-            case SpeechRecognizer.ERROR_NETWORK:
-                return "Network error";
-            case SpeechRecognizer.ERROR_AUDIO:
-                return "Audio recording error";
-            case SpeechRecognizer.ERROR_SERVER:
-                return "Server error";
-            case SpeechRecognizer.ERROR_CLIENT:
-                return "Client error (recognizer stopped)";
-            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                return "No speech detected";
-            case SpeechRecognizer.ERROR_NO_MATCH:
-                return "No speech matched";
-            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
-                return "Recognizer busy";
-            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
-                return "Permission denied";
-            case 10:
-                return "Too many requests";
-            case 11:
-                return "Recognizer service disconnected";
-            case 12:
-                return "Language not supported";
-            case 13:
-                return "Language not available";
-            case 14:
-                return "Cannot check language support";
-            case 15:
-                return "Cannot use downloaded model";
-            default:
-                return "Recognizer error (code " + errorCode + ")";
-        }
-    }
-
-    private void closeVoicePanel() {
-        closeVoicePanelInternal();
-        updateToolbarState();
-        rebuildKeyboardBody();
-        refreshSuggestions();
-    }
-
-    private void closeVoicePanelInternal() {
-        isVoicePanel = false;
-        cancelPendingVoiceStart();
-        voiceSessionId++;
-        lastPartialTranscript = "";
-        destroySpeechRecognizer();
-        if (voiceOverlayView != null) {
-            voiceOverlayView.stopPulseAnimation();
-            voiceOverlayView.setVisibility(View.GONE);
-        }
-    }
-
-    private void destroySpeechRecognizer() {
-        SpeechRecognizer toDestroy = speechRecognizer;
-        speechRecognizer = null;
-        if (toDestroy != null) {
-            try {
-                toDestroy.cancel();
-            } catch (Exception ignored) {
-            }
-            try {
-                toDestroy.destroy();
-            } catch (Exception ignored) {
-            }
-        }
     }
 
     private void rebuildKeyboardBody() {
@@ -1657,21 +1279,6 @@ public class MyKeyboardService extends InputMethodService {
         cancelPendingKeyLongPress();
         numpadPanelView.cancelPendingLongPress();
         dismissKeyPopup();
-
-        if (isVoicePanel && voiceOverlayView != null) {
-            keysContainer.setVisibility(View.GONE);
-            emojiPanelView.setVisibility(View.GONE);
-            clipboardPanelView.setVisibility(View.GONE);
-            numpadPanelView.setVisibility(View.GONE);
-            voiceOverlayView.setVisibility(View.VISIBLE);
-            applyPanelHeights();
-            return;
-        }
-
-        if (voiceOverlayView != null) {
-            voiceOverlayView.stopPulseAnimation();
-            voiceOverlayView.setVisibility(View.GONE);
-        }
 
         if (isClipboardPanel) {
             keysContainer.setVisibility(View.GONE);

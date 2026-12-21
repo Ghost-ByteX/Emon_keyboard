@@ -46,9 +46,8 @@ public final class KeyboardPrefs {
 
     // Voice typing, Personal dictionary, One-hand mode preferences
     public static final String KEY_VOICE_LANG = "kb_voice_lang_v2";
-    public static final String KEY_PENDING_VOICE_START = "kb_pending_voice_start";
+    public static final String KEY_PENDING_VOICE_TEXT = "kb_pending_voice_text";
     public static final String VOICE_LANG_BN = "bn-BD";
-    public static final String VOICE_LANG_BN_IN = "bn-IN";
     public static final String VOICE_LANG_EN = "en-US";
 
     public static final String KEY_ONE_HAND_ENABLED = "kb_one_hand_enabled";
@@ -572,17 +571,21 @@ public final class KeyboardPrefs {
         return next;
     }
 
-    public static void setPendingVoiceStart(Context context, boolean pending) {
-        getPrefs(context).edit().putBoolean(KEY_PENDING_VOICE_START, pending).commit();
+    public static void setPendingVoiceText(Context context, String text) {
+        if (text == null || text.trim().isEmpty()) {
+            getPrefs(context).edit().remove(KEY_PENDING_VOICE_TEXT).commit();
+        } else {
+            getPrefs(context).edit().putString(KEY_PENDING_VOICE_TEXT, text.trim()).commit();
+        }
     }
 
-    public static boolean consumePendingVoiceStart(Context context) {
+    public static String consumePendingVoiceText(Context context) {
         SharedPreferences prefs = getPrefs(context);
-        boolean pending = prefs.getBoolean(KEY_PENDING_VOICE_START, false);
-        if (pending) {
-            prefs.edit().putBoolean(KEY_PENDING_VOICE_START, false).commit();
+        String text = prefs.getString(KEY_PENDING_VOICE_TEXT, null);
+        if (text != null) {
+            prefs.edit().remove(KEY_PENDING_VOICE_TEXT).commit();
         }
-        return pending;
+        return text;
     }
 
     // ---- One-Hand Mode ----

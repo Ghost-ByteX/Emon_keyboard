@@ -3,13 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- INTERNET is used only for the optional GitHub Releases update check.
-         RECORD_AUDIO is requested at runtime only when the user taps the Voice Typing mic button. -->
+         Voice typing delegates microphone handling to the system/Google speech screen. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
         <intent>
-            <action android:name="android.speech.RecognitionService" />
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
 
@@ -49,9 +48,10 @@
             android:theme="@style/Theme.EmonKeyboard" />
 
         <activity
-            android:name="com.emon.keyboard.VoicePermissionActivity"
+            android:name="com.emon.keyboard.VoiceInputActivity"
             android:exported="false"
-            android:label="@string/voice_permission_title"
+            android:excludeFromRecents="true"
+            android:label="@string/voice_prompt"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service

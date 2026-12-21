@@ -150,26 +150,11 @@
     <string name="cd_suggestion">শব্দ পরামর্শ</string>
     <string name="cd_theme_back">পিছনে যান</string>
 
-    <string name="voice_listening">শুনছি... বলো</string>
-    <string name="voice_error_retry">বুঝতে পারিনি, আবার বলো</string>
-    <string name="voice_retry">আবার বলো</string>
-    <string name="voice_unavailable">Google Voice Typing চালু নেই — Google অ্যাপ আপডেট বা চালু করুন</string>
-    <string name="voice_fallback_bn_in_hint">bn-IN ব্যবহার হচ্ছে...</string>
-    <string name="voice_lang_badge_bn">বাংলা</string>
-    <string name="voice_lang_badge_en">EN</string>
+    <string name="voice_prompt">বলো, শুনছি...</string>
+    <string name="voice_activity_not_found">এই ফোনে ভয়েস টাইপিং পাওয়া যায়নি, Google অ্যাপ আপডেট করো</string>
     <string name="voice_lang_switched_bn">ভয়েস ভাষা: বাংলা</string>
     <string name="voice_lang_switched_en">ভয়েস ভাষা: English</string>
-    <string name="voice_permission_title">মাইক্রোফোন অনুমতি প্রয়োজন</string>
-    <string name="voice_permission_message">ভয়েস টাইপিং ব্যবহার করে কথা বলে বাংলা বা ইংরেজি লেখার জন্য মাইক্রোফোন অনুমতি প্রয়োজন। আপনার কথা কোথাও সংরক্ষণ করা হয় না।</string>
-    <string name="voice_permission_allow">অনুমতি দিন</string>
-    <string name="voice_permission_cancel">বাতিল</string>
-    <string name="voice_permission_granted_hint">মাইক্রোফোন চালু হয়েছে — আবার 🎤 ট্যাপ করুন</string>
-    <string name="voice_permission_denied_title">মাইক্রোফোন অনুমতি পাওয়া যায়নি</string>
-    <string name="voice_permission_denied_hint">ভয়েস টাইপিং ব্যবহার করতে অ্যাপ সেটিংস থেকে মাইক্রোফোন অনুমতি চালু করুন।</string>
-    <string name="voice_btn_open_app_settings">অ্যাপ সেটিংস খুলুন</string>
     <string name="cd_voice_mic">ভয়েস টাইপিং (ভাষা বদলাতে ধরে রাখুন)</string>
-    <string name="cd_voice_cancel">ভয়েস টাইপিং বন্ধ করুন</string>
-    <string name="cd_voice_language">ভয়েস ভাষা পরিবর্তন করুন</string>
 
     <string name="my_words_title">আমার শব্দ</string>
     <string name="my_words_desc">যেসব শব্দ আপনি ৩ বা তার বেশি বার টাইপ করে স্পেস চাপেন সেগুলো এখানে জমা থাকে এবং সাজেশনে আগে দেখায়। পাসওয়ার্ড ফিল্ডে কোনো শব্দ শেখা হয় না।</string>

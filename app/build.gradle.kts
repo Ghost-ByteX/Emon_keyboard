@@ -18,7 +18,7 @@ android {
     minSdk = 24
     targetSdk = 37
     // versionCode must increase on every update.
-    versionCode = 23
+    versionCode = 24
     versionName = "2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -98,6 +98,7 @@ dependencies {
   // implementation(libs.androidx.compose.ui)
   // implementation(libs.androidx.compose.ui.graphics)
   // implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.activity)
   implementation(libs.androidx.core.ktx)
   // implementation(libs.androidx.datastore.preferences)
   // implementation(libs.androidx.lifecycle.runtime.compose)
