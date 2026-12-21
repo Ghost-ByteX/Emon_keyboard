@@ -18,7 +18,8 @@ import android.widget.TextView;
 
 /**
  * In-keyboard overlay displayed while SpeechRecognizer is listening or reporting a voice error.
- * Adapts automatically to the active KeyboardTheme and works inside One-Hand Mode.
+ * Shows live partial transcripts, clear Bengali status, real error reasons in small text,
+ * and a tap-to-switch language badge (বাংলা / EN).
  */
 public class VoiceOverlayView extends FrameLayout {
 
@@ -26,6 +27,7 @@ public class VoiceOverlayView extends FrameLayout {
         void onCancelRequested();
         void onRetryRequested();
         void onToggleLanguageRequested();
+        void onOpenSettingsRequested();
     }
 
     private final Listener listener;
@@ -33,9 +35,12 @@ public class VoiceOverlayView extends FrameLayout {
     private final TextView micIcon;
     private final TextView tvStatus;
     private final TextView tvPartial;
+    private final TextView tvErrorDetail;
     private final TextView btnLangBadge;
     private final TextView btnClose;
+    private final LinearLayout errorActionsRow;
     private final TextView btnRetry;
+    private final TextView btnOpenSettings;
 
     private AnimatorSet pulseAnimator;
     private KeyboardTheme activeTheme = KeyboardTheme.DARK_TEAL;
@@ -53,15 +58,16 @@ public class VoiceOverlayView extends FrameLayout {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(12), dp(10), dp(12), dp(12));
+        card.setPadding(dp(12), dp(8), dp(12), dp(10));
 
-        // Top row: language badge on left, close X button on right
+        // Top row: language toggle badge (default বাংলা) on left, close X button on right
         LinearLayout topRow = new LinearLayout(context);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
 
         btnLangBadge = new TextView(context);
         btnLangBadge.setTag("voice_lang_badge");
+        btnLangBadge.setText(R.string.voice_lang_badge_bn);
         btnLangBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         btnLangBadge.setTypeface(Typeface.DEFAULT_BOLD);
         btnLangBadge.setGravity(Gravity.CENTER);
@@ -104,17 +110,17 @@ public class VoiceOverlayView extends FrameLayout {
 
         // Center pulsing microphone circle
         FrameLayout micStack = new FrameLayout(context);
-        LinearLayout.LayoutParams micStackLp = new LinearLayout.LayoutParams(dp(84), dp(84));
-        micStackLp.setMargins(0, dp(4), 0, dp(6));
+        LinearLayout.LayoutParams micStackLp = new LinearLayout.LayoutParams(dp(76), dp(76));
+        micStackLp.setMargins(0, dp(2), 0, dp(4));
 
         pulseRing = new View(context);
-        FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(dp(80), dp(80), Gravity.CENTER);
+        FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER);
         micStack.addView(pulseRing, ringLp);
 
         micIcon = new TextView(context);
         micIcon.setTag("voice_mic_circle");
         micIcon.setText("🎤");
-        micIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        micIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
         micIcon.setGravity(Gravity.CENTER);
         micIcon.setContentDescription(context.getString(R.string.cd_voice_mic));
         micIcon.setOnClickListener(v -> {
@@ -126,14 +132,14 @@ public class VoiceOverlayView extends FrameLayout {
                 }
             }
         });
-        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(60), dp(60), Gravity.CENTER);
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER);
         micStack.addView(micIcon, iconLp);
         card.addView(micStack, micStackLp);
 
         tvStatus = new TextView(context);
         tvStatus.setTag("voice_status_text");
         tvStatus.setText(R.string.voice_listening);
-        tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         tvStatus.setTypeface(Typeface.DEFAULT_BOLD);
         tvStatus.setGravity(Gravity.CENTER);
         card.addView(tvStatus, new LinearLayout.LayoutParams(
@@ -142,15 +148,40 @@ public class VoiceOverlayView extends FrameLayout {
         ));
 
         tvPartial = new TextView(context);
-        tvPartial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvPartial.setTag("voice_partial_text");
+        tvPartial.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tvPartial.setGravity(Gravity.CENTER);
         tvPartial.setMaxLines(2);
         tvPartial.setEllipsize(TextUtils.TruncateAt.END);
-        tvPartial.setPadding(dp(8), dp(4), dp(8), dp(4));
+        tvPartial.setPadding(dp(8), dp(2), dp(8), dp(2));
         card.addView(tvPartial, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+
+        tvErrorDetail = new TextView(context);
+        tvErrorDetail.setTag("voice_error_detail_text");
+        tvErrorDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvErrorDetail.setTypeface(Typeface.MONOSPACE);
+        tvErrorDetail.setGravity(Gravity.CENTER);
+        tvErrorDetail.setMaxLines(2);
+        tvErrorDetail.setEllipsize(TextUtils.TruncateAt.END);
+        tvErrorDetail.setPadding(dp(8), dp(2), dp(8), dp(2));
+        tvErrorDetail.setVisibility(GONE);
+        card.addView(tvErrorDetail, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        errorActionsRow = new LinearLayout(context);
+        errorActionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        errorActionsRow.setGravity(Gravity.CENTER);
+        errorActionsRow.setVisibility(GONE);
+        LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        actionsLp.setMargins(0, dp(6), 0, 0);
 
         btnRetry = new TextView(context);
         btnRetry.setTag("voice_retry_button");
@@ -159,19 +190,36 @@ public class VoiceOverlayView extends FrameLayout {
         btnRetry.setTypeface(Typeface.DEFAULT_BOLD);
         btnRetry.setGravity(Gravity.CENTER);
         btnRetry.setMinHeight(dp(40));
-        btnRetry.setPadding(dp(18), dp(6), dp(18), dp(6));
-        btnRetry.setVisibility(GONE);
+        btnRetry.setPadding(dp(16), dp(6), dp(16), dp(6));
         btnRetry.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onRetryRequested();
             }
         });
-        LinearLayout.LayoutParams retryLp = new LinearLayout.LayoutParams(
+        errorActionsRow.addView(btnRetry);
+
+        btnOpenSettings = new TextView(context);
+        btnOpenSettings.setTag("voice_open_settings_button");
+        btnOpenSettings.setText(R.string.voice_btn_open_app_settings);
+        btnOpenSettings.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        btnOpenSettings.setTypeface(Typeface.DEFAULT_BOLD);
+        btnOpenSettings.setGravity(Gravity.CENTER);
+        btnOpenSettings.setMinHeight(dp(40));
+        btnOpenSettings.setPadding(dp(12), dp(6), dp(12), dp(6));
+        btnOpenSettings.setVisibility(GONE);
+        LinearLayout.LayoutParams settingsLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        retryLp.setMargins(0, dp(6), 0, 0);
-        card.addView(btnRetry, retryLp);
+        settingsLp.setMargins(dp(8), 0, 0, 0);
+        btnOpenSettings.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onOpenSettingsRequested();
+            }
+        });
+        errorActionsRow.addView(btnOpenSettings, settingsLp);
+
+        card.addView(errorActionsRow, actionsLp);
 
         addView(card, new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -203,7 +251,8 @@ public class VoiceOverlayView extends FrameLayout {
         micIcon.setBackground(micBg);
 
         tvStatus.setTextColor(theme.keyTextColor);
-        tvPartial.setTextColor(theme.keyHintColor);
+        tvPartial.setTextColor(theme.accentColor);
+        tvErrorDetail.setTextColor(theme.keyHintColor);
 
         int radius = dp(Math.min(18, Math.max(cornerRadiusDp, 10)));
         btnLangBadge.setBackground(KeyboardTheme.createRoundedDrawable(
@@ -220,23 +269,40 @@ public class VoiceOverlayView extends FrameLayout {
                 theme.accentColor, theme.accentColor, dp(1), radius
         ));
         btnRetry.setTextColor(theme.accentTextColor);
+
+        btnOpenSettings.setBackground(KeyboardTheme.createRoundedDrawable(
+                theme.keySpecialColor, theme.accentColor, dp(1), radius
+        ));
+        btnOpenSettings.setTextColor(theme.keyTextColor);
     }
 
     public void setLanguageLabel(String langCode) {
-        boolean isBn = KeyboardPrefs.VOICE_LANG_BN.equals(langCode);
+        boolean isBn = KeyboardPrefs.isBanglaVoiceLanguage(langCode);
         btnLangBadge.setText(isBn
                 ? getContext().getString(R.string.voice_lang_badge_bn)
                 : getContext().getString(R.string.voice_lang_badge_en));
     }
 
-    public void showListening(String langCode) {
+    public void showListening(String langCode, String subtitleHint) {
         isErrorState = false;
         setLanguageLabel(langCode);
         tvStatus.setText(R.string.voice_listening);
         tvPartial.setText("");
-        btnRetry.setVisibility(GONE);
+        if (subtitleHint != null && !subtitleHint.isEmpty()) {
+            tvErrorDetail.setText(subtitleHint);
+            tvErrorDetail.setVisibility(VISIBLE);
+        } else {
+            tvErrorDetail.setText("");
+            tvErrorDetail.setVisibility(GONE);
+        }
+        errorActionsRow.setVisibility(GONE);
+        btnOpenSettings.setVisibility(GONE);
         applyThemeStyle(activeTheme, cornerRadiusDp, keyOpacityPercent, hasPhotoBg);
         startPulseAnimation();
+    }
+
+    public void showListening(String langCode) {
+        showListening(langCode, null);
     }
 
     public void updatePartialText(String text) {
@@ -246,13 +312,25 @@ public class VoiceOverlayView extends FrameLayout {
     }
 
     public void showError(String message) {
+        showError(message, null, false);
+    }
+
+    public void showError(String message, String detailReason, boolean showSettingsButton) {
         isErrorState = true;
         stopPulseAnimation();
         tvStatus.setText(message != null && !message.isEmpty()
                 ? message
                 : getContext().getString(R.string.voice_error_retry));
         tvPartial.setText("");
-        btnRetry.setVisibility(VISIBLE);
+        if (detailReason != null && !detailReason.trim().isEmpty()) {
+            tvErrorDetail.setText(detailReason.trim());
+            tvErrorDetail.setVisibility(VISIBLE);
+        } else {
+            tvErrorDetail.setText("");
+            tvErrorDetail.setVisibility(GONE);
+        }
+        btnOpenSettings.setVisibility(showSettingsButton ? VISIBLE : GONE);
+        errorActionsRow.setVisibility(VISIBLE);
         applyThemeStyle(activeTheme, cornerRadiusDp, keyOpacityPercent, hasPhotoBg);
     }
 

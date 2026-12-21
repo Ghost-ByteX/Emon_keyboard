@@ -45,8 +45,10 @@ public final class KeyboardPrefs {
     public static final String KEY_BORDER_ENABLED = "kb_key_border_enabled";
 
     // Voice typing, Personal dictionary, One-hand mode preferences
-    public static final String KEY_VOICE_LANG = "kb_voice_lang";
+    public static final String KEY_VOICE_LANG = "kb_voice_lang_v2";
+    public static final String KEY_PENDING_VOICE_START = "kb_pending_voice_start";
     public static final String VOICE_LANG_BN = "bn-BD";
+    public static final String VOICE_LANG_BN_IN = "bn-IN";
     public static final String VOICE_LANG_EN = "en-US";
 
     public static final String KEY_ONE_HAND_ENABLED = "kb_one_hand_enabled";
@@ -548,11 +550,15 @@ public final class KeyboardPrefs {
         getPrefs(context).edit().putString(KEY_RECENT_EMOJIS, array.toString()).apply();
     }
 
-    // ---- Voice Typing language ----
+    // ---- Voice Typing language & auto-start handoff ----
 
     public static String getVoiceLanguage(Context context) {
         String lang = getPrefs(context).getString(KEY_VOICE_LANG, VOICE_LANG_BN);
         return VOICE_LANG_EN.equals(lang) ? VOICE_LANG_EN : VOICE_LANG_BN;
+    }
+
+    public static boolean isBanglaVoiceLanguage(String langCode) {
+        return langCode == null || langCode.isEmpty() || langCode.startsWith("bn");
     }
 
     public static void setVoiceLanguage(Context context, String langCode) {
@@ -561,9 +567,22 @@ public final class KeyboardPrefs {
     }
 
     public static String toggleVoiceLanguage(Context context) {
-        String next = VOICE_LANG_BN.equals(getVoiceLanguage(context)) ? VOICE_LANG_EN : VOICE_LANG_BN;
+        String next = isBanglaVoiceLanguage(getVoiceLanguage(context)) ? VOICE_LANG_EN : VOICE_LANG_BN;
         setVoiceLanguage(context, next);
         return next;
+    }
+
+    public static void setPendingVoiceStart(Context context, boolean pending) {
+        getPrefs(context).edit().putBoolean(KEY_PENDING_VOICE_START, pending).commit();
+    }
+
+    public static boolean consumePendingVoiceStart(Context context) {
+        SharedPreferences prefs = getPrefs(context);
+        boolean pending = prefs.getBoolean(KEY_PENDING_VOICE_START, false);
+        if (pending) {
+            prefs.edit().putBoolean(KEY_PENDING_VOICE_START, false).commit();
+        }
+        return pending;
     }
 
     // ---- One-Hand Mode ----

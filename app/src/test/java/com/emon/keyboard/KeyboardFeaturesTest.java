@@ -414,14 +414,23 @@ public class KeyboardFeaturesTest {
     public void voiceLanguageDefaultsToBanglaAndTogglesAndOverlayRenders() {
         KeyboardPrefs.getPrefs(context).edit().remove(KeyboardPrefs.KEY_VOICE_LANG).commit();
         assertEquals(KeyboardPrefs.VOICE_LANG_BN, KeyboardPrefs.getVoiceLanguage(context));
+        assertTrue(KeyboardPrefs.isBanglaVoiceLanguage(KeyboardPrefs.VOICE_LANG_BN));
+        assertTrue(KeyboardPrefs.isBanglaVoiceLanguage(KeyboardPrefs.VOICE_LANG_BN_IN));
+        assertFalse(KeyboardPrefs.isBanglaVoiceLanguage(KeyboardPrefs.VOICE_LANG_EN));
+
         assertEquals(KeyboardPrefs.VOICE_LANG_EN, KeyboardPrefs.toggleVoiceLanguage(context));
         assertEquals(KeyboardPrefs.VOICE_LANG_EN, KeyboardPrefs.getVoiceLanguage(context));
         assertEquals(KeyboardPrefs.VOICE_LANG_BN, KeyboardPrefs.toggleVoiceLanguage(context));
+
+        KeyboardPrefs.setPendingVoiceStart(context, true);
+        assertTrue(KeyboardPrefs.consumePendingVoiceStart(context));
+        assertFalse(KeyboardPrefs.consumePendingVoiceStart(context));
 
         VoiceOverlayView overlay = new VoiceOverlayView(context, new VoiceOverlayView.Listener() {
             @Override public void onCancelRequested() {}
             @Override public void onRetryRequested() {}
             @Override public void onToggleLanguageRequested() {}
+            @Override public void onOpenSettingsRequested() {}
         });
         overlay.showListening(KeyboardPrefs.VOICE_LANG_BN);
         android.widget.TextView status = overlay.findViewWithTag("voice_status_text");
@@ -429,9 +438,60 @@ public class KeyboardFeaturesTest {
         android.widget.TextView langBadge = overlay.findViewWithTag("voice_lang_badge");
         assertEquals(context.getString(R.string.voice_lang_badge_bn), langBadge.getText().toString());
 
-        overlay.showError(context.getString(R.string.voice_error_retry));
-        assertEquals(context.getString(R.string.voice_error_retry), status.getText().toString());
+        // Fallback bn-IN must still display বাংলা badge
+        overlay.showListening(KeyboardPrefs.VOICE_LANG_BN_IN, "bn-IN");
+        assertEquals(context.getString(R.string.voice_lang_badge_bn), langBadge.getText().toString());
+
+        // Live partial text update
+        overlay.updatePartialText("আমি বাংলা");
+        android.widget.TextView partial = overlay.findViewWithTag("voice_partial_text");
+        assertEquals("আমি বাংলা", partial.getText().toString());
+
+        // Error with real reason + App Settings button on permission denied
+        overlay.showError(
+                context.getString(R.string.voice_permission_denied_title),
+                "Permission denied [bn-BD]",
+                true
+        );
+        assertEquals(context.getString(R.string.voice_permission_denied_title), status.getText().toString());
+        android.widget.TextView errDetail = overlay.findViewWithTag("voice_error_detail_text");
+        assertEquals(android.view.View.VISIBLE, errDetail.getVisibility());
+        assertEquals("Permission denied [bn-BD]", errDetail.getText().toString());
         assertEquals(android.view.View.VISIBLE, overlay.findViewWithTag("voice_retry_button").getVisibility());
+        assertEquals(android.view.View.VISIBLE, overlay.findViewWithTag("voice_open_settings_button").getVisibility());
+
+        // Verify error reason mapping
+        assertEquals("Permission denied",
+                MyKeyboardService.formatVoiceErrorReason(android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS));
+        assertEquals("No speech detected",
+                MyKeyboardService.formatVoiceErrorReason(android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT));
+        assertEquals("Network error",
+                MyKeyboardService.formatVoiceErrorReason(android.speech.SpeechRecognizer.ERROR_NETWORK));
+        assertEquals("Too many requests",
+                MyKeyboardService.formatVoiceErrorReason(10));
+        assertEquals("Recognizer service disconnected",
+                MyKeyboardService.formatVoiceErrorReason(11));
+        assertEquals("Language not supported",
+                MyKeyboardService.formatVoiceErrorReason(12));
+        assertEquals("Language not available",
+                MyKeyboardService.formatVoiceErrorReason(13));
+        assertEquals("Cannot use downloaded model",
+                MyKeyboardService.formatVoiceErrorReason(15));
+
+        // Verify bn-BD -> bn-IN fallback policy & partial transcript recovery
+        assertTrue(MyKeyboardService.shouldFallbackToBnIn(11, KeyboardPrefs.VOICE_LANG_BN, false));
+        assertTrue(MyKeyboardService.shouldFallbackToBnIn(12, KeyboardPrefs.VOICE_LANG_BN, false));
+        assertTrue(MyKeyboardService.shouldFallbackToBnIn(13, KeyboardPrefs.VOICE_LANG_BN, false));
+        assertFalse(MyKeyboardService.shouldFallbackToBnIn(11, KeyboardPrefs.VOICE_LANG_BN, true));
+        assertFalse(MyKeyboardService.shouldFallbackToBnIn(11, KeyboardPrefs.VOICE_LANG_BN_IN, false));
+        assertFalse(MyKeyboardService.shouldFallbackToBnIn(
+                android.speech.SpeechRecognizer.ERROR_NO_MATCH, KeyboardPrefs.VOICE_LANG_BN, false));
+
+        assertTrue(MyKeyboardService.isRecoverableWithPartial(android.speech.SpeechRecognizer.ERROR_NO_MATCH));
+        assertTrue(MyKeyboardService.isRecoverableWithPartial(android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT));
+        assertTrue(MyKeyboardService.isRecoverableWithPartial(11));
+        assertFalse(MyKeyboardService.isRecoverableWithPartial(
+                android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS));
     }
 
     @Test
