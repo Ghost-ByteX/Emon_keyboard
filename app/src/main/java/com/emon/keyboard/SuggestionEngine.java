@@ -415,7 +415,18 @@ public final class SuggestionEngine {
             }
         }
 
-        // 1. Exact Roman phonetic match or exact Bengali conversion comes next
+        // 1. Exact case-sensitive Avro conversion takes priority when uppercase changes meaning
+        //    (e.g., Tumi -> টুমি, Oi -> ঐ, OU -> ঔ, duHHkho -> দুঃখ), while Ami -> আমি and Bangla -> বাংলা still match.
+        String bnLower = AvroParser.parseForDisplay(lowerLatin);
+        boolean caseChangesMeaning = !bnPrefix.isEmpty() && !bnPrefix.equals(bnLower);
+        if (caseChangesMeaning) {
+            out.add(bnPrefix);
+            if (out.size() >= limit) {
+                return new ArrayList<>(out);
+            }
+        }
+
+        // 2. Exact Roman phonetic match or exact Bengali conversion comes next
         for (BnEntry entry : BN_ENTRIES) {
             if (entry.romanKey.equals(lowerLatin) || (!bnPrefix.isEmpty() && entry.bn.equals(bnPrefix))) {
                 out.add(entry.bn);

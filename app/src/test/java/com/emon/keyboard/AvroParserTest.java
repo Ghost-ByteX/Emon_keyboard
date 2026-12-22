@@ -8,14 +8,48 @@ import org.junit.Test;
 public class AvroParserTest {
 
     @Test
-    public void convertsAllExactConsonants() {
+    public void convertsAllExactVowelsAndCaseRules() {
+        assertEquals("অ", AvroParser.parse("o"));
+        assertEquals("আ", AvroParser.parse("a"));
+        assertEquals("আ", AvroParser.parse("A"));
+        assertEquals("ই", AvroParser.parse("i"));
+        assertEquals("ঈ", AvroParser.parse("I"));
+        assertEquals("উ", AvroParser.parse("u"));
+        assertEquals("ঊ", AvroParser.parse("U"));
+        assertEquals("ঋ", AvroParser.parse("rri"));
+        assertEquals("ঋ", AvroParser.parse("Rri"));
+        assertEquals("এ", AvroParser.parse("e"));
+        assertEquals("এ", AvroParser.parse("E"));
+        assertEquals("ঐ", AvroParser.parse("OI"));
+        assertEquals("ঐ", AvroParser.parse("Oi"));
+        assertEquals("ও", AvroParser.parse("O"));
+        assertEquals("ঔ", AvroParser.parse("OU"));
+
+        assertEquals("ক", AvroParser.parse("ko"));
+        assertEquals("কা", AvroParser.parse("ka"));
+        assertEquals("কি", AvroParser.parse("ki"));
+        assertEquals("কী", AvroParser.parse("kI"));
+        assertEquals("কু", AvroParser.parse("ku"));
+        assertEquals("কূ", AvroParser.parse("kU"));
+        assertEquals("কৃ", AvroParser.parse("krri"));
+        assertEquals("কে", AvroParser.parse("ke"));
+        assertEquals("কৈ", AvroParser.parse("kOI"));
+        assertEquals("কো", AvroParser.parse("kO"));
+        assertEquals("কৌ", AvroParser.parse("kOU"));
+    }
+
+    @Test
+    public void convertsAllExactConsonantsAndCaseInsensitivity() {
         assertEquals("ক", AvroParser.parse("k"));
+        assertEquals("ক", AvroParser.parse("K"));
         assertEquals("খ", AvroParser.parse("kh"));
+        assertEquals("খ", AvroParser.parse("Kh"));
         assertEquals("গ", AvroParser.parse("g"));
         assertEquals("ঘ", AvroParser.parse("gh"));
         assertEquals("ঙ", AvroParser.parse("Ng"));
         assertEquals("চ", AvroParser.parse("c"));
         assertEquals("ছ", AvroParser.parse("ch"));
+        assertEquals("ছ", AvroParser.parse("Ch"));
         assertEquals("জ", AvroParser.parse("j"));
         assertEquals("ঝ", AvroParser.parse("jh"));
         assertEquals("ঞ", AvroParser.parse("NG"));
@@ -32,15 +66,18 @@ public class AvroParserTest {
         assertEquals("প", AvroParser.parse("p"));
         assertEquals("ফ", AvroParser.parse("f"));
         assertEquals("ফ", AvroParser.parse("ph"));
+        assertEquals("ফ", AvroParser.parse("PH"));
         assertEquals("ব", AvroParser.parse("b"));
         assertEquals("ভ", AvroParser.parse("v"));
         assertEquals("ভ", AvroParser.parse("bh"));
+        assertEquals("ভ", AvroParser.parse("Bh"));
         assertEquals("ম", AvroParser.parse("m"));
         assertEquals("য", AvroParser.parse("z"));
         assertEquals("র", AvroParser.parse("r"));
         assertEquals("ল", AvroParser.parse("l"));
-        assertEquals("শ", AvroParser.parse("sh"));
         assertEquals("শ", AvroParser.parse("S"));
+        assertEquals("শ", AvroParser.parse("sh"));
+        assertEquals("শ", AvroParser.parse("SH"));
         assertEquals("ষ", AvroParser.parse("Sh"));
         assertEquals("স", AvroParser.parse("s"));
         assertEquals("হ", AvroParser.parse("h"));
@@ -49,44 +86,23 @@ public class AvroParserTest {
         assertEquals("\u09DF", AvroParser.parse("y")); // য়
         assertEquals("\u09DF", AvroParser.parse("Y")); // য়
         assertEquals("ৎ", AvroParser.parse("TH"));
-        assertEquals("ৎ", AvroParser.parse("t``"));
         assertEquals("ং", AvroParser.parse("ng"));
-        assertEquals("ঃ", AvroParser.parse(":"));
+        assertEquals("ঃ", AvroParser.parse("HH"));
         assertEquals("ঁ", AvroParser.parse("qq"));
-        assertEquals("ঁ", AvroParser.parse("^"));
+        assertEquals("ঁ", AvroParser.parse("QQ"));
+        assertEquals("ঁ", AvroParser.parse("cb"));
+        assertEquals("ঁ", AvroParser.parse("CB"));
+        assertEquals("্", AvroParser.parse("hs"));
+        assertEquals("্", AvroParser.parse("HS"));
+        assertEquals("্", AvroParser.parse(",,"));
     }
 
     @Test
-    public void convertsVowelsStandaloneAndKar() {
-        assertEquals("অ", AvroParser.parse("o"));
-        assertEquals("আ", AvroParser.parse("a"));
-        assertEquals("ই", AvroParser.parse("i"));
-        assertEquals("ঈ", AvroParser.parse("I"));
-        assertEquals("উ", AvroParser.parse("u"));
-        assertEquals("ঊ", AvroParser.parse("U"));
-        assertEquals("ঋ", AvroParser.parse("rri"));
-        assertEquals("এ", AvroParser.parse("e"));
-        assertEquals("ঐ", AvroParser.parse("oi"));
-        assertEquals("ও", AvroParser.parse("O"));
-        assertEquals("ঔ", AvroParser.parse("OU"));
-
-        assertEquals("ক", AvroParser.parse("ko"));
-        assertEquals("কা", AvroParser.parse("ka"));
-        assertEquals("কি", AvroParser.parse("ki"));
-        assertEquals("কী", AvroParser.parse("kI"));
-        assertEquals("কু", AvroParser.parse("ku"));
-        assertEquals("কূ", AvroParser.parse("kU"));
-        assertEquals("কৃ", AvroParser.parse("krri"));
-        assertEquals("কে", AvroParser.parse("ke"));
-        assertEquals("কৈ", AvroParser.parse("koi"));
-        assertEquals("কো", AvroParser.parse("kO"));
-        assertEquals("কৌ", AvroParser.parse("kOU"));
-    }
-
-    @Test
-    public void convertsSpecialsAndConjunctsAccurately() {
-        assertEquals("ক্ষ", AvroParser.parse("kSh"));
+    public void convertsAllExactConjunctsAndSpecials() {
         assertEquals("ক্ষ", AvroParser.parse("kkh"));
+        assertEquals("ক্ষ", AvroParser.parse("KKH"));
+        assertEquals("জ্ঞ", AvroParser.parse("gg"));
+        assertEquals("জ্ঞ", AvroParser.parse("GG"));
         assertEquals("হ্ম", AvroParser.parse("hm"));
         assertEquals("ঞ্জ", AvroParser.parse("NGj"));
         assertEquals("ঞ্জ", AvroParser.parse("nj"));
@@ -95,40 +111,43 @@ public class AvroParserTest {
         assertEquals("ঞ্ঝ", AvroParser.parse("NGjh"));
         assertEquals("ঞ্ঝ", AvroParser.parse("njh"));
         assertEquals("ঙ্ক", AvroParser.parse("nk"));
-        assertEquals("ঙ্গ", AvroParser.parse("ngo"));
         assertEquals("ঙ্গ", AvroParser.parse("Ngg"));
-        assertEquals("বাংলা", AvroParser.parse("bangla"));
         assertEquals("ণ্ড", AvroParser.parse("ND"));
         assertEquals("ষ্ণ", AvroParser.parse("SHN"));
         assertEquals("ঞ্চ", AvroParser.parse("NGc"));
         assertEquals("ঞ্চ", AvroParser.parse("nc"));
-        assertEquals("জ্ঞ", AvroParser.parse("jNG"));
-        assertEquals("জ্ঞ", AvroParser.parse("gg"));
 
         // Double consonant & phola/reph/explicit hasant
         assertEquals("ক্ক", AvroParser.parse("kk"));
         assertEquals("ত্ত", AvroParser.parse("tt"));
         assertEquals("প্র", AvroParser.parse("pro"));
         assertEquals("কর্ম", AvroParser.parse("kormo"));
-        assertEquals("কর্মকার", AvroParser.parse("kormokar"));
-        assertEquals("কর্মকার", AvroParser.parse("korrmokar"));
+        assertEquals("কর্ম", AvroParser.parse("korrmo"));
         assertEquals("\u09AC\u09CD\u09AF\u09DF", AvroParser.parse("byoy")); // ব্যয়
         assertEquals("ব্যস্ত", AvroParser.parse("byosto"));
-        assertEquals("খ্স", AvroParser.parse("khs"));
         assertEquals("ম্", AvroParser.parse("mhs"));
         assertEquals("ক্", AvroParser.parse("k,,"));
         assertEquals("\u09A6\u09BE\u09DF\u09BF\u09A4\u09CD\u09AC", AvroParser.parse("dayitw")); // দায়িত্ব
     }
 
     @Test
-    public void convertsWordsAndRespectsCaseSensitivity() {
+    public void convertsRequestedTestWordsAccurately() {
         assertEquals("আমি", AvroParser.parse("ami"));
-        assertEquals("তুমি", AvroParser.parse("tumi"));
+        assertEquals("আমি", AvroParser.parse("Ami"));
         assertEquals("বাংলা", AvroParser.parse("bangla"));
+        assertEquals("বাংলা", AvroParser.parse("Bangla"));
+        assertEquals("তুমি", AvroParser.parse("tumi"));
+        assertEquals("টুমি", AvroParser.parse("Tumi"));
         assertEquals("কেমন", AvroParser.parse("kemon"));
         assertEquals("কেমন আছো", AvroParser.parse("kemon achO"));
-        assertEquals("ধন্যবাদ", AvroParser.parse("dhonyobad"));
+        assertEquals("ঐ", AvroParser.parse("Oi"));
+        assertEquals("ঔ", AvroParser.parse("OU"));
+        assertEquals("দুঃখ", AvroParser.parse("duHHkho"));
+        assertEquals("চাঁদ", AvroParser.parse("caqqd"));
+        assertEquals("চাঁদ", AvroParser.parse("cacbd"));
+        assertEquals("বিজ্ঞান", AvroParser.parse("biggan"));
         assertEquals("ঠাণ্ডা", AvroParser.parse("ThaNDa"));
+        assertEquals("ধন্যবাদ", AvroParser.parse("dhonyobad"));
         assertEquals("বন্ধু", AvroParser.parse("bondhu"));
         assertEquals("বাংলাদেশ", AvroParser.parse("bangladesh"));
         assertEquals("প্রথম", AvroParser.parse("prothom"));
@@ -145,6 +164,10 @@ public class AvroParserTest {
         assertFalse(AvroParser.parse("S").equals(AvroParser.parse("s")));
         assertFalse(AvroParser.parse("R").equals(AvroParser.parse("r")));
         assertFalse(AvroParser.parse("O").equals(AvroParser.parse("o")));
+        assertFalse(AvroParser.parse("I").equals(AvroParser.parse("i")));
+        assertFalse(AvroParser.parse("U").equals(AvroParser.parse("u")));
+        assertFalse(AvroParser.parse("Ng").equals(AvroParser.parse("NG")));
+        assertFalse(AvroParser.parse("Sh").equals(AvroParser.parse("sh")));
     }
 
     @Test

@@ -125,6 +125,14 @@ public class SuggestionEngineTest {
         assertEquals("dhonnobad", noEnMatch[0]);
         assertEquals("ধন্যবাদ", noEnMatch[1]);
         assertEquals("", noEnMatch[2]);
+
+        assertEquals("তুমি", SuggestionEngine.getSuggestions(Mode.AVRO, "tumi", "")[1]);
+        assertEquals("টুমি", SuggestionEngine.getSuggestions(Mode.AVRO, "Tumi", "")[1]);
+        assertEquals("ঐ", SuggestionEngine.getSuggestions(Mode.AVRO, "Oi", "")[1]);
+        assertEquals("ঔ", SuggestionEngine.getSuggestions(Mode.AVRO, "OU", "")[1]);
+        assertEquals("দুঃখ", SuggestionEngine.getSuggestions(Mode.AVRO, "duHHkho", "")[1]);
+        assertEquals("চাঁদ", SuggestionEngine.getSuggestions(Mode.AVRO, "caqqd", "")[1]);
+        assertEquals("বিজ্ঞান", SuggestionEngine.getSuggestions(Mode.AVRO, "biggan", "")[1]);
     }
 
     @Test
