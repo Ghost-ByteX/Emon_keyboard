@@ -42,6 +42,48 @@
             android:theme="@style/Theme.EmonKeyboard" />
 
         <activity
+            android:name="com.emon.keyboard.KeyMapActivity"
+            android:exported="false"
+            android:label="@string/menu_keymap_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.KeyboardSettingsActivity"
+            android:exported="false"
+            android:label="@string/menu_settings_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.ClipboardActivity"
+            android:exported="false"
+            android:label="@string/menu_clipboard_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.PersonalDictionaryActivity"
+            android:exported="false"
+            android:label="@string/menu_dict_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.UpdateActivity"
+            android:exported="false"
+            android:label="@string/menu_update_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.WhatsNewActivity"
+            android:exported="false"
+            android:label="@string/menu_whats_new_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
+            android:name="com.emon.keyboard.DeveloperInfoActivity"
+            android:exported="false"
+            android:label="@string/menu_dev_title"
+            android:theme="@style/Theme.EmonKeyboard" />
+
+        <activity
             android:name="com.emon.keyboard.PhotoCropActivity"
             android:exported="false"
             android:label="@string/crop_screen_title"

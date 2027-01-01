@@ -35,7 +35,12 @@ public class KeyboardFeaturesTest {
     public void emojiDataHasAtLeast300Emojis() {
         assertTrue("Expected 300+ emojis, got " + EmojiData.getTotalEmojiCount(),
                 EmojiData.getTotalEmojiCount() >= 300);
-        assertEquals(9, EmojiData.Category.values().length);
+        assertEquals(10, EmojiData.Category.values().length);
+        assertTrue("Expected 40+ kaomojis, got " + EmojiData.KAOMOJI.length,
+                EmojiData.KAOMOJI.length >= 40);
+        assertFalse(EmojiData.search("love").isEmpty());
+        assertFalse(EmojiData.search("smile").isEmpty());
+        assertTrue(EmojiData.search("shrug").contains("¯\\_(ツ)_/¯"));
     }
 
     @Test
@@ -395,7 +400,7 @@ public class KeyboardFeaturesTest {
         KeyboardPrefs.getPrefs(context).edit().remove(KeyboardPrefs.KEY_SHOW_NUMBER_ROW).commit();
         assertTrue(KeyboardPrefs.isShowNumberRow(context));
 
-        MainActivity activity = org.robolectric.Robolectric.buildActivity(MainActivity.class)
+        KeyboardSettingsActivity activity = org.robolectric.Robolectric.buildActivity(KeyboardSettingsActivity.class)
                 .create().start().resume().get();
         android.view.View decor = activity.getWindow().getDecorView();
         android.widget.Switch toggle = decor.findViewWithTag("toggle_number_row_switch");
@@ -516,7 +521,7 @@ public class KeyboardFeaturesTest {
         assertEquals(KeyboardPrefs.ONE_HAND_SIDE_LEFT, KeyboardPrefs.getOneHandSide(context));
         assertEquals(KeyboardPrefs.ONE_HAND_SIDE_RIGHT, KeyboardPrefs.toggleOneHandSide(context));
 
-        MainActivity activity = org.robolectric.Robolectric.buildActivity(MainActivity.class)
+        KeyboardSettingsActivity activity = org.robolectric.Robolectric.buildActivity(KeyboardSettingsActivity.class)
                 .create().start().resume().get();
         android.widget.Switch oneHandSwitch = activity.getWindow().getDecorView()
                 .findViewWithTag("toggle_one_hand_switch");

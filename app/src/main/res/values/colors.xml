@@ -1,25 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_midnight">#FF0B111A</color>
-    <color name="surface_card">#FF131C2B</color>
-    <color name="surface_card_border">#FF233147</color>
+    <color name="bg_midnight">#FF10141B</color>
+    <color name="surface_card">#FF1A212D</color>
+    <color name="surface_card_border">#FF263042</color>
     <color name="accent_teal">#FF2DD4BF</color>
-    <color name="accent_teal_dark">#FF0F766E</color>
-    <color name="accent_emerald">#FF10B981</color>
-    <color name="accent_amber">#FFF59E0B</color>
-    <color name="text_primary">#FFF8FAFC</color>
+    <color name="accent_teal_dark">#FF14B8A6</color>
+    <color name="accent_emerald">#FF34D399</color>
+    <color name="accent_amber">#FFFB923C</color>
+    <color name="accent_red">#FFEF4444</color>
+    <color name="text_primary">#FFFFFFFF</color>
     <color name="text_secondary">#FF94A3B8</color>
 
-    <color name="kb_background">#FF13161C</color>
-    <color name="kb_strip_background">#FF191D26</color>
-    <color name="kb_key_normal">#FF2A303C</color>
-    <color name="kb_key_normal_pressed">#FF3D4556</color>
-    <color name="kb_key_special">#FF1D222C</color>
-    <color name="kb_key_special_pressed">#FF2E3646</color>
+    <color name="light_bg">#FFF1F5F9</color>
+    <color name="light_card">#FFFFFFFF</color>
+    <color name="light_card_border">#FFE2E8F0</color>
+    <color name="light_text_primary">#FF0F172A</color>
+    <color name="light_text_secondary">#FF475569</color>
+
+    <color name="kb_background">#FF10141B</color>
+    <color name="kb_strip_background">#FF10141B</color>
+    <color name="kb_key_normal">#FF222936</color>
+    <color name="kb_key_normal_pressed">#FF2F384A</color>
+    <color name="kb_key_special">#FF1A212D</color>
+    <color name="kb_key_special_pressed">#FF263042</color>
     <color name="kb_key_enter">#FF14B8A6</color>
-    <color name="kb_key_enter_pressed">#FF0D9488</color>
-    <color name="kb_key_text">#FFF1F5F9</color>
-    <color name="kb_key_hint">#FF94A3B8</color>
+    <color name="kb_key_enter_pressed">#FF2DD4BF</color>
+    <color name="kb_key_text">#FFFFFFFF</color>
+    <color name="kb_key_hint">#59FFFFFF</color>
     <color name="kb_chip_active">#FF14B8A6</color>
-    <color name="kb_chip_inactive">#FF242A35</color>
+    <color name="kb_chip_inactive">#FF1A212D</color>
 </resources>

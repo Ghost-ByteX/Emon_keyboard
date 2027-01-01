@@ -172,4 +172,95 @@
     <string name="one_hand_off_toast">এক হাতে টাইপ বন্ধ হয়েছে</string>
     <string name="cd_one_hand_switch_side">কীবোর্ড অন্য পাশে নিন</string>
     <string name="cd_one_hand_exit">পূর্ণ প্রস্থে ফিরে যান</string>
+
+    <!-- New Big Update strings -->
+    <string name="status_on_badge">চালু</string>
+    <string name="status_off_badge">বন্ধ</string>
+    <string name="status_tap_to_enable">চালু করতে ট্যাপ করুন</string>
+    <string name="status_tap_to_select">ডিফল্ট করতে ট্যাপ করুন</string>
+
+    <string name="menu_theme_title">থিম</string>
+    <string name="menu_theme_sub">থিম গ্যালারি, নিজের ছবি, ক্রপ ও স্টাইল</string>
+    <string name="menu_keymap_title">কি-ম্যাপ</string>
+    <string name="menu_keymap_sub">Avro ফোনেটিক চার্ট ও লাইভ টেস্ট</string>
+    <string name="menu_settings_title">কিবোর্ড সেটিংস</string>
+    <string name="menu_settings_sub">উচ্চতা, গ্যাপ, ভাইব্রেশন, সাউন্ড ও ব্যাকআপ</string>
+    <string name="menu_clipboard_title">ক্লিপবোর্ড</string>
+    <string name="menu_clipboard_sub">পিন ও সাম্প্রতিক কপি করা লেখা</string>
+    <string name="menu_dict_title">পার্সোনাল ডিকশনারি</string>
+    <string name="menu_dict_sub">শেখা শব্দ দেখুন, নতুন যোগ করুন বা মুছুন</string>
+    <string name="menu_update_title">আপডেট চেক</string>
+    <string name="menu_update_sub">সর্বশেষ ভার্সন ও সরাসরি APK ডাউনলোড</string>
+    <string name="menu_whats_new_title">What\'s New</string>
+    <string name="menu_whats_new_sub">এই আপডেটে নতুন যা যুক্ত হয়েছে</string>
+    <string name="menu_dev_title">ডেভেলপার ইনফো</string>
+    <string name="menu_dev_sub">EMON KEYBOARD ও GitHub লিংক</string>
+
+    <string name="setting_key_gap_title">কী-এর মাঝখানের ফাঁকা (গ্যাপ)</string>
+    <string name="setting_font_size_title">কী ফন্ট সাইজ</string>
+    <string name="setting_vibration_strength_title">ভাইব্রেশনের শক্তি</string>
+    <string name="setting_sound_title">কী সাউন্ড</string>
+    <string name="setting_sound_desc">টাইপ করার সময় হালকা টিক শব্দ হবে</string>
+    <string name="setting_suggestions_title">শব্দ সাজেশন</string>
+    <string name="setting_suggestions_desc">টাইপ করার সময় উপরে ৩টি সাজেশন দেখাবে</string>
+    <string name="setting_auto_cap_title">অটো ক্যাপিটাল</string>
+    <string name="setting_auto_cap_desc">ইংরেজি বাক্যের প্রথম অক্ষর বড় হাতের হবে</string>
+    <string name="setting_double_space_title">ডাবল স্পেসে দাঁড়ি / ডট</string>
+    <string name="setting_double_space_desc">বাংলা/Avro তে । এবং EN তে . বসবে</string>
+    <string name="setting_app_theme_title">অ্যাপ থিম</string>
+    <string name="app_theme_dark">Dark</string>
+    <string name="app_theme_light">Light</string>
+    <string name="app_theme_auto">Auto</string>
+
+    <string name="backup_section_title">ব্যাকআপ ও রিস্টোর</string>
+    <string name="backup_section_desc">থিম সেটিংস, পার্সোনাল ডিকশনারি ও কিবোর্ড সেটিংস JSON ফাইল হিসেবে সেভ বা রিস্টোর করুন।</string>
+    <string name="btn_backup_export">ব্যাকআপ এক্সপোর্ট করো</string>
+    <string name="btn_backup_import">ব্যাকআপ রিস্টোর করো</string>
+    <string name="backup_export_ok">ব্যাকআপ সফলভাবে সেভ হয়েছে</string>
+    <string name="backup_export_fail">ব্যাকআপ সেভ করা যায়নি</string>
+    <string name="backup_import_ok">ব্যাকআপ সফলভাবে রিস্টোর হয়েছে</string>
+    <string name="backup_import_fail">সঠিক ব্যাকআপ ফাইল পাওয়া যায়নি</string>
+
+    <string name="dict_add_word_hint">নতুন শব্দ লিখুন (যেমন: রাহিম বা Dhaka)</string>
+    <string name="dict_add_roman_hint">Avro কি (ঐচ্ছিক, যেমন: rahim)</string>
+    <string name="dict_add_button">যোগ করুন</string>
+    <string name="dict_add_ok">শব্দ যোগ করা হয়েছে</string>
+    <string name="dict_add_invalid">সঠিক একটি শব্দ লিখুন (কমপক্ষে ২ অক্ষর)</string>
+
+    <string name="clipboard_copied_toast">কপি করা হয়েছে</string>
+    <string name="clipboard_tap_copy_hint">কপি করতে ট্যাপ করুন • মুছতে বা পিন করতে ধরে রাখুন</string>
+
+    <string name="emoji_search_hint">ইমোজি বা kaomoji খুঁজুন (love, smile, fire...)</string>
+    <string name="emoji_search_empty">কোনো ইমোজি পাওয়া যায়নি</string>
+    <string name="emoji_recent_row_label">সাম্প্রতিক</string>
+
+    <string name="text_edit_title">টেক্সট এডিট</string>
+    <string name="text_edit_select_all">Select All</string>
+    <string name="text_edit_copy">Copy</string>
+    <string name="text_edit_cut">Cut</string>
+    <string name="text_edit_paste">Paste</string>
+    <string name="text_edit_undo">Undo</string>
+
+    <string name="incognito_on_toast">ইনকগনিটো মোড চালু (শব্দ শেখা বন্ধ)</string>
+    <string name="incognito_off_toast">ইনকগনিটো মোড বন্ধ</string>
+    <string name="incognito_menu_on">ইনকগনিটো: চালু</string>
+    <string name="incognito_menu_off">ইনকগনিটো: বন্ধ</string>
+    <string name="voice_menu_lang_bn">ভয়েস ভাষা: বাংলা</string>
+    <string name="voice_menu_lang_en">ভয়েস ভাষা: EN</string>
+
+    <string name="keymap_legend_sensitive">কমলা = Case-Sensitive (বড়/ছোট অক্ষরে ভিন্ন অর্থ)</string>
+    <string name="keymap_legend_insensitive">সবুজ = Case-Insensitive</string>
+    <string name="keymap_vowels_title">স্বরবর্ণ (Vowels)</string>
+    <string name="keymap_consonants_title">ব্যঞ্জনবর্ণ (Consonants)</string>
+    <string name="keymap_special_title">ফলা ও বিশেষ নিয়ম</string>
+    <string name="keymap_conjuncts_title">যুক্তবর্ণ (Conjuncts)</string>
+
+    <string name="dev_role_label">Developed by</string>
+    <string name="dev_github_title">GitHub রিপোজিটরি</string>
+    <string name="dev_github_url">https://github.com/Ghost-ByteX/Emon_keyboard</string>
+    <string name="dev_thank_you">EMON KEYBOARD ব্যবহার করার জন্য আন্তরিক ধন্যবাদ! আপনার মতামত ও পরামর্শ আমাদের অ্যাপটিকে আরও ভালো করে তুলতে সাহায্য করে।</string>
+
+    <string name="whats_new_v2_highlights">• নতুন হোম পেজ সেটিংস অ্যাপ (আলাদা ৮টি পেজ)\n• Ridmik স্টাইল কিবোর্ড লেআউট ও সেন্টার স্পেসবার\n• স্পেসবার সোয়াইপ মোড পরিবর্তন ও হোল্ড-ড্র্যাগ কার্সর\n• প্রিমিয়াম ডার্ক ডিজাইন ও আউটলাইন ভেক্টর আইকন\n• কী-প্রেস স্কেল, টিল গ্লো, ভাইব্রেশন শক্তি ও কী সাউন্ড\n• টেক্সট এডিট প্যানেল (Select All, Copy, Cut, Paste, Undo)\n• ইমোজি সার্চ ও ৪২+ Kaomoji\n• ইনকগনিটো মোড ও ব্যাকআপ/রিস্টোর (JSON)\n• সম্পূর্ণ Avro কি-ম্যাপ চার্ট ও লাইভ টেস্ট বক্স</string>
+    <string name="cd_text_edit">টেক্সট এডিট প্যানেল</string>
+    <string name="cd_incognito_active">ইনকগনিটো মোড চালু আছে</string>
 </resources>

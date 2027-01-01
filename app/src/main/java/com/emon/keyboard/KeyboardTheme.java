@@ -92,23 +92,23 @@ public final class KeyboardTheme {
 
     public static final KeyboardTheme DARK_TEAL = new KeyboardTheme(
             ID_DARK_TEAL, "Default Dark Teal",
-            Color.parseColor("#FF13161C"),
-            Color.parseColor("#FF191D26"),
-            Color.parseColor("#FF151922"),
-            Color.parseColor("#FF242A36"),
-            Color.parseColor("#FF2B313E"),
-            Color.parseColor("#FF3E4759"),
-            Color.parseColor("#FF1D222C"),
-            Color.parseColor("#FF2E3544"),
-            Color.parseColor("#FFF1F5F9"),
+            Color.parseColor("#FF10141B"),
+            Color.parseColor("#FF10141B"),
+            Color.parseColor("#FF10141B"),
+            Color.parseColor("#FF232C3B"),
+            Color.parseColor("#FF222936"),
+            Color.parseColor("#FF2F3A4D"),
+            Color.parseColor("#FF1A212D"),
+            Color.parseColor("#FF273142"),
+            Color.parseColor("#FFFFFFFF"),
             Color.parseColor("#FF94A3B8"),
             Color.parseColor("#FF14B8A6"),
-            Color.parseColor("#FF0F766E"),
-            Color.parseColor("#FF0B111A"),
-            Color.parseColor("#FF252B36"),
-            Color.parseColor("#2AFFFFFF"),
-            Color.parseColor("#FF374151"),
-            Color.parseColor("#FFF8FAFC"),
+            Color.parseColor("#FF2DD4BF"),
+            Color.parseColor("#FFFFFFFF"),
+            Color.parseColor("#FF1A212D"),
+            Color.parseColor("#18FFFFFF"),
+            Color.parseColor("#FF222936"),
+            Color.parseColor("#FFFFFFFF"),
             false
     );
 
@@ -358,6 +358,47 @@ public final class KeyboardTheme {
         drawable.setColor(fillColor);
         if (strokeColor != Color.TRANSPARENT && strokeWidthPx > 0) {
             drawable.setStroke(strokeWidthPx, strokeColor);
+        }
+        return drawable;
+    }
+
+    public static Drawable createEnterGradientDrawable(KeyboardTheme theme, int cornerRadiusPx, int opacityPercent) {
+        int start = applyOpacity(theme.accentColor, opacityPercent);
+        int end = applyOpacity(theme.accentPressedColor, opacityPercent);
+        GradientDrawable normal = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{start, end}
+        );
+        normal.setShape(GradientDrawable.RECTANGLE);
+        normal.setCornerRadius(cornerRadiusPx);
+
+        GradientDrawable pressed = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{end, start}
+        );
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setCornerRadius(cornerRadiusPx);
+        pressed.setStroke(2, Color.parseColor("#66FFFFFF"));
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        states.addState(new int[]{}, normal);
+
+        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), states, pressed);
+    }
+
+    public static Drawable createKeyboardShellDrawable(KeyboardTheme theme, int topRadiusPx, int borderWidthPx) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadii(new float[]{
+                topRadiusPx, topRadiusPx,
+                topRadiusPx, topRadiusPx,
+                0f, 0f,
+                0f, 0f
+        });
+        drawable.setColor(theme.bgColor);
+        if (borderWidthPx > 0) {
+            drawable.setStroke(borderWidthPx, applyOpacity(theme.accentColor, 48));
         }
         return drawable;
     }

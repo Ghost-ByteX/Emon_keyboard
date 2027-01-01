@@ -20,11 +20,24 @@ public class KeyboardBackgroundContainer extends FrameLayout {
     private final ImageView bgImageView;
     private final View scrimOverlay;
     private View contentView;
+    private float topCornerRadiusPx = 0f;
 
     public KeyboardBackgroundContainer(Context context) {
         super(context);
         setClipChildren(true);
         setClipToPadding(true);
+        setClipToOutline(true);
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                if (topCornerRadiusPx > 0f) {
+                    outline.setRoundRect(0, 0, view.getWidth(),
+                            view.getHeight() + Math.round(topCornerRadiusPx), topCornerRadiusPx);
+                } else {
+                    outline.setRect(0, 0, view.getWidth(), view.getHeight());
+                }
+            }
+        });
 
         bgImageView = new ImageView(context);
         bgImageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -77,6 +90,11 @@ public class KeyboardBackgroundContainer extends FrameLayout {
         bgImageView.setVisibility(GONE);
         scrimOverlay.setVisibility(GONE);
         requestLayout();
+    }
+
+    public void setTopCornerRadiusPx(float radiusPx) {
+        this.topCornerRadiusPx = Math.max(0f, radiusPx);
+        invalidateOutline();
     }
 
     public ImageView getBgImageView() {

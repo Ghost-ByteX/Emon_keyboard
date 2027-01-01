@@ -267,7 +267,7 @@ public class ThemeSettingsActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.parseColor("#FF0B111A"));
+        bar.setBackgroundColor(colorBg);
         bar.setPadding(dp(8), dp(8), dp(16), dp(8));
 
         TextView btnBack = new TextView(this);

@@ -59,6 +59,21 @@ public final class KeyboardPrefs {
     public static final int LEARN_WORD_THRESHOLD = 3;
     public static final int MAX_PERSONAL_DICT_ENTRIES = 500;
 
+    // New typing feel & settings preferences
+    public static final String KEY_KEY_GAP_DP = "kb_key_gap_dp";
+    public static final String KEY_FONT_SIZE_SP = "kb_font_size_sp";
+    public static final String KEY_VIBRATION_STRENGTH = "kb_vibration_strength";
+    public static final String KEY_SOUND_ENABLED = "kb_sound_enabled";
+    public static final String KEY_SUGGESTIONS_ENABLED = "kb_suggestions_enabled";
+    public static final String KEY_AUTO_CAPITAL_ENABLED = "kb_auto_capital_enabled";
+    public static final String KEY_DOUBLE_SPACE_PERIOD_ENABLED = "kb_double_space_period_enabled";
+    public static final String KEY_APP_THEME_MODE = "app_theme_mode";
+    public static final String KEY_INCOGNITO_ENABLED = "kb_incognito_enabled";
+
+    public static final String APP_THEME_DARK = "dark";
+    public static final String APP_THEME_LIGHT = "light";
+    public static final String APP_THEME_AUTO = "auto";
+
     public static final int DEFAULT_HEIGHT_PERCENT = 100;
     public static final int MIN_HEIGHT_PERCENT = 75;
     public static final int MAX_HEIGHT_PERCENT = 135;
@@ -67,7 +82,19 @@ public final class KeyboardPrefs {
     public static final int MIN_KEY_SIZE_PERCENT = 80;
     public static final int MAX_KEY_SIZE_PERCENT = 125;
 
-    public static final int DEFAULT_BOTTOM_PADDING_DP = 6;
+    public static final int DEFAULT_KEY_GAP_DP = 4;
+    public static final int MIN_KEY_GAP_DP = 1;
+    public static final int MAX_KEY_GAP_DP = 8;
+
+    public static final int DEFAULT_FONT_SIZE_SP = 20;
+    public static final int MIN_FONT_SIZE_SP = 15;
+    public static final int MAX_FONT_SIZE_SP = 24;
+
+    public static final int DEFAULT_VIBRATION_STRENGTH = 45;
+    public static final int MIN_VIBRATION_STRENGTH = 10;
+    public static final int MAX_VIBRATION_STRENGTH = 100;
+
+    public static final int DEFAULT_BOTTOM_PADDING_DP = 10;
     public static final int MIN_BOTTOM_PADDING_DP = 0;
     public static final int MAX_BOTTOM_PADDING_DP = 40;
 
@@ -75,7 +102,7 @@ public final class KeyboardPrefs {
     public static final int MIN_BG_BLUR = 0;
     public static final int MAX_BG_BLUR = 25;
 
-    public static final int DEFAULT_BG_DARKNESS = 45;
+    public static final int DEFAULT_BG_DARKNESS = 50;
     public static final int MIN_BG_DARKNESS = 0;
     public static final int MAX_BG_DARKNESS = 85;
 
@@ -83,12 +110,16 @@ public final class KeyboardPrefs {
     public static final int MIN_TRANSPARENCY_PERCENT = 0;
     public static final int MAX_TRANSPARENCY_PERCENT = 75;
 
-    public static final int DEFAULT_CORNER_RADIUS_DP = 8;
+    public static final int DEFAULT_CORNER_RADIUS_DP = 9;
     public static final int MIN_CORNER_RADIUS_DP = 0;
     public static final int MAX_CORNER_RADIUS_DP = 24;
 
     public static final boolean DEFAULT_BORDER_ENABLED = true;
     public static final boolean DEFAULT_SHOW_NUMBER_ROW = true;
+    public static final boolean DEFAULT_SOUND_ENABLED = false;
+    public static final boolean DEFAULT_SUGGESTIONS_ENABLED = true;
+    public static final boolean DEFAULT_AUTO_CAPITAL_ENABLED = true;
+    public static final boolean DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED = true;
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
     public static final int MAX_RECENT_EMOJIS = 32;
@@ -172,10 +203,104 @@ public final class KeyboardPrefs {
                 clamp(paddingDp, MIN_BOTTOM_PADDING_DP, MAX_BOTTOM_PADDING_DP)).apply();
     }
 
+    public static int getKeyGapDp(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_KEY_GAP_DP, DEFAULT_KEY_GAP_DP),
+                MIN_KEY_GAP_DP, MAX_KEY_GAP_DP);
+    }
+
+    public static void setKeyGapDp(Context context, int gapDp) {
+        getPrefs(context).edit().putInt(KEY_KEY_GAP_DP,
+                clamp(gapDp, MIN_KEY_GAP_DP, MAX_KEY_GAP_DP)).apply();
+    }
+
+    public static int getFontSizeSp(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_FONT_SIZE_SP, DEFAULT_FONT_SIZE_SP),
+                MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP);
+    }
+
+    public static void setFontSizeSp(Context context, int sp) {
+        getPrefs(context).edit().putInt(KEY_FONT_SIZE_SP,
+                clamp(sp, MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)).apply();
+    }
+
+    public static int getVibrationStrength(Context context) {
+        return clamp(getPrefs(context).getInt(KEY_VIBRATION_STRENGTH, DEFAULT_VIBRATION_STRENGTH),
+                MIN_VIBRATION_STRENGTH, MAX_VIBRATION_STRENGTH);
+    }
+
+    public static void setVibrationStrength(Context context, int strength) {
+        getPrefs(context).edit().putInt(KEY_VIBRATION_STRENGTH,
+                clamp(strength, MIN_VIBRATION_STRENGTH, MAX_VIBRATION_STRENGTH)).apply();
+    }
+
+    public static boolean isSoundEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_SOUND_ENABLED, DEFAULT_SOUND_ENABLED);
+    }
+
+    public static void setSoundEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply();
+    }
+
+    public static boolean isSuggestionsEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_SUGGESTIONS_ENABLED, DEFAULT_SUGGESTIONS_ENABLED);
+    }
+
+    public static void setSuggestionsEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_SUGGESTIONS_ENABLED, enabled).apply();
+    }
+
+    public static boolean isAutoCapitalEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_AUTO_CAPITAL_ENABLED, DEFAULT_AUTO_CAPITAL_ENABLED);
+    }
+
+    public static void setAutoCapitalEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_AUTO_CAPITAL_ENABLED, enabled).apply();
+    }
+
+    public static boolean isDoubleSpacePeriodEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_DOUBLE_SPACE_PERIOD_ENABLED, DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED);
+    }
+
+    public static void setDoubleSpacePeriodEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_DOUBLE_SPACE_PERIOD_ENABLED, enabled).apply();
+    }
+
+    public static String getAppThemeMode(Context context) {
+        String mode = getPrefs(context).getString(KEY_APP_THEME_MODE, APP_THEME_DARK);
+        if (APP_THEME_LIGHT.equals(mode) || APP_THEME_AUTO.equals(mode)) {
+            return mode;
+        }
+        return APP_THEME_DARK;
+    }
+
+    public static void setAppThemeMode(Context context, String mode) {
+        String safe = APP_THEME_DARK;
+        if (APP_THEME_LIGHT.equals(mode) || APP_THEME_AUTO.equals(mode)) {
+            safe = mode;
+        }
+        getPrefs(context).edit().putString(KEY_APP_THEME_MODE, safe).commit();
+    }
+
+    public static boolean isIncognitoEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_INCOGNITO_ENABLED, false);
+    }
+
+    public static void setIncognitoEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_INCOGNITO_ENABLED, enabled).commit();
+    }
+
+    public static boolean toggleIncognito(Context context) {
+        boolean next = !isIncognitoEnabled(context);
+        setIncognitoEnabled(context, next);
+        return next;
+    }
+
     public static void resetSizeDefaults(Context context) {
         getPrefs(context).edit()
                 .putInt(KEY_HEIGHT_PERCENT, DEFAULT_HEIGHT_PERCENT)
                 .putInt(KEY_SIZE_PERCENT, DEFAULT_KEY_SIZE_PERCENT)
+                .putInt(KEY_KEY_GAP_DP, DEFAULT_KEY_GAP_DP)
+                .putInt(KEY_FONT_SIZE_SP, DEFAULT_FONT_SIZE_SP)
                 .putInt(KEY_BOTTOM_PADDING_DP, DEFAULT_BOTTOM_PADDING_DP)
                 .apply();
     }
@@ -740,6 +865,177 @@ public final class KeyboardPrefs {
         getPrefs(context).edit().putString(KEY_PERSONAL_DICT, "[]").commit();
     }
 
+    /**
+     * Adds a word manually into the personal dictionary so it immediately meets the learned threshold.
+     */
+    public static boolean addManualWord(Context context, String rawWord, String optionalRomanKey) {
+        if (!isLearnableWord(rawWord)) {
+            return false;
+        }
+        String word = rawWord.trim();
+        String roman = optionalRomanKey != null ? optionalRomanKey.trim().toLowerCase(Locale.US) : "";
+        String normWord = word.toLowerCase(Locale.US);
+
+        List<LearnedWord> entries = loadAllPersonalDictEntries(context);
+        LearnedWord matched = null;
+        for (LearnedWord item : entries) {
+            if (item.word.toLowerCase(Locale.US).equals(normWord)) {
+                matched = item;
+                break;
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (matched != null) {
+            matched.count = Math.max(matched.count, LEARN_WORD_THRESHOLD);
+            matched.timestamp = now;
+            if (!roman.isEmpty()) {
+                entries.remove(matched);
+                entries.add(new LearnedWord(matched.word, roman, matched.count, now));
+            }
+        } else {
+            entries.add(new LearnedWord(word, roman, LEARN_WORD_THRESHOLD, now));
+        }
+        savePersonalDictEntries(context, entries);
+        return true;
+    }
+
+    // ---- Backup & Restore (JSON) ----
+
+    public static String exportBackupJson(Context context) {
+        JSONObject root = new JSONObject();
+        try {
+            root.put("version", 1);
+            root.put("themeId", getThemeId(context));
+            root.put("bgBlur", getBgBlur(context));
+            root.put("bgDarkness", getBgDarkness(context));
+            root.put("keyTransparency", getKeyTransparencyPercent(context));
+            root.put("keyCornerRadius", getKeyCornerRadiusDp(context));
+            root.put("keyBorderEnabled", isKeyBorderEnabled(context));
+
+            root.put("hapticEnabled", isHapticEnabled(context));
+            root.put("vibrationStrength", getVibrationStrength(context));
+            root.put("soundEnabled", isSoundEnabled(context));
+            root.put("showNumberRow", isShowNumberRow(context));
+            root.put("oneHandEnabled", isOneHandEnabled(context));
+            root.put("oneHandSide", getOneHandSide(context));
+            root.put("heightPercent", getHeightPercent(context));
+            root.put("keySizePercent", getKeySizePercent(context));
+            root.put("keyGapDp", getKeyGapDp(context));
+            root.put("fontSizeSp", getFontSizeSp(context));
+            root.put("bottomPaddingDp", getBottomPaddingDp(context));
+            root.put("suggestionsEnabled", isSuggestionsEnabled(context));
+            root.put("autoCapitalEnabled", isAutoCapitalEnabled(context));
+            root.put("doubleSpacePeriodEnabled", isDoubleSpacePeriodEnabled(context));
+            root.put("voiceLang", getVoiceLanguage(context));
+            root.put("appThemeMode", getAppThemeMode(context));
+
+            String dictJson = getPrefs(context).getString(KEY_PERSONAL_DICT, "[]");
+            root.put("personalDict", new JSONArray(dictJson));
+            String pinnedJson = getPrefs(context).getString(KEY_CLIPBOARD_PINNED, "[]");
+            root.put("clipboardPinned", new JSONArray(pinnedJson));
+        } catch (Exception ignored) {
+        }
+        return root.toString();
+    }
+
+    public static boolean importBackupJson(Context context, String jsonStr) {
+        if (jsonStr == null || jsonStr.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            JSONObject root = new JSONObject(jsonStr);
+            SharedPreferences.Editor editor = getPrefs(context).edit();
+
+            if (root.has("themeId")) {
+                editor.putString(KEY_THEME_ID, KeyboardTheme.getById(root.optString("themeId")).id);
+            }
+            if (root.has("bgBlur")) {
+                editor.putInt(KEY_BG_BLUR, clamp(root.optInt("bgBlur", DEFAULT_BG_BLUR), MIN_BG_BLUR, MAX_BG_BLUR));
+            }
+            if (root.has("bgDarkness")) {
+                editor.putInt(KEY_BG_DARKNESS, clamp(root.optInt("bgDarkness", DEFAULT_BG_DARKNESS), MIN_BG_DARKNESS, MAX_BG_DARKNESS));
+            }
+            if (root.has("keyTransparency")) {
+                editor.putInt(KEY_TRANSPARENCY_PERCENT, clamp(root.optInt("keyTransparency", DEFAULT_TRANSPARENCY_PERCENT), MIN_TRANSPARENCY_PERCENT, MAX_TRANSPARENCY_PERCENT));
+            }
+            if (root.has("keyCornerRadius")) {
+                editor.putInt(KEY_CORNER_RADIUS_DP, clamp(root.optInt("keyCornerRadius", DEFAULT_CORNER_RADIUS_DP), MIN_CORNER_RADIUS_DP, MAX_CORNER_RADIUS_DP));
+            }
+            if (root.has("keyBorderEnabled")) {
+                editor.putBoolean(KEY_BORDER_ENABLED, root.optBoolean("keyBorderEnabled", DEFAULT_BORDER_ENABLED));
+            }
+
+            if (root.has("hapticEnabled")) {
+                editor.putBoolean(KEY_HAPTIC_ENABLED, root.optBoolean("hapticEnabled", true));
+            }
+            if (root.has("vibrationStrength")) {
+                editor.putInt(KEY_VIBRATION_STRENGTH, clamp(root.optInt("vibrationStrength", DEFAULT_VIBRATION_STRENGTH), MIN_VIBRATION_STRENGTH, MAX_VIBRATION_STRENGTH));
+            }
+            if (root.has("soundEnabled")) {
+                editor.putBoolean(KEY_SOUND_ENABLED, root.optBoolean("soundEnabled", DEFAULT_SOUND_ENABLED));
+            }
+            if (root.has("showNumberRow")) {
+                editor.putBoolean(KEY_SHOW_NUMBER_ROW, root.optBoolean("showNumberRow", DEFAULT_SHOW_NUMBER_ROW));
+            }
+            if (root.has("oneHandEnabled")) {
+                editor.putBoolean(KEY_ONE_HAND_ENABLED, root.optBoolean("oneHandEnabled", false));
+            }
+            if (root.has("oneHandSide")) {
+                String side = root.optString("oneHandSide", ONE_HAND_SIDE_RIGHT);
+                editor.putString(KEY_ONE_HAND_SIDE, ONE_HAND_SIDE_LEFT.equals(side) ? ONE_HAND_SIDE_LEFT : ONE_HAND_SIDE_RIGHT);
+            }
+            if (root.has("heightPercent")) {
+                editor.putInt(KEY_HEIGHT_PERCENT, clamp(root.optInt("heightPercent", DEFAULT_HEIGHT_PERCENT), MIN_HEIGHT_PERCENT, MAX_HEIGHT_PERCENT));
+            }
+            if (root.has("keySizePercent")) {
+                editor.putInt(KEY_SIZE_PERCENT, clamp(root.optInt("keySizePercent", DEFAULT_KEY_SIZE_PERCENT), MIN_KEY_SIZE_PERCENT, MAX_KEY_SIZE_PERCENT));
+            }
+            if (root.has("keyGapDp")) {
+                editor.putInt(KEY_KEY_GAP_DP, clamp(root.optInt("keyGapDp", DEFAULT_KEY_GAP_DP), MIN_KEY_GAP_DP, MAX_KEY_GAP_DP));
+            }
+            if (root.has("fontSizeSp")) {
+                editor.putInt(KEY_FONT_SIZE_SP, clamp(root.optInt("fontSizeSp", DEFAULT_FONT_SIZE_SP), MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP));
+            }
+            if (root.has("bottomPaddingDp")) {
+                editor.putInt(KEY_BOTTOM_PADDING_DP, clamp(root.optInt("bottomPaddingDp", DEFAULT_BOTTOM_PADDING_DP), MIN_BOTTOM_PADDING_DP, MAX_BOTTOM_PADDING_DP));
+            }
+            if (root.has("suggestionsEnabled")) {
+                editor.putBoolean(KEY_SUGGESTIONS_ENABLED, root.optBoolean("suggestionsEnabled", DEFAULT_SUGGESTIONS_ENABLED));
+            }
+            if (root.has("autoCapitalEnabled")) {
+                editor.putBoolean(KEY_AUTO_CAPITAL_ENABLED, root.optBoolean("autoCapitalEnabled", DEFAULT_AUTO_CAPITAL_ENABLED));
+            }
+            if (root.has("doubleSpacePeriodEnabled")) {
+                editor.putBoolean(KEY_DOUBLE_SPACE_PERIOD_ENABLED, root.optBoolean("doubleSpacePeriodEnabled", DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED));
+            }
+            if (root.has("voiceLang")) {
+                String lang = root.optString("voiceLang", VOICE_LANG_BN);
+                editor.putString(KEY_VOICE_LANG, VOICE_LANG_EN.equals(lang) ? VOICE_LANG_EN : VOICE_LANG_BN);
+            }
+            if (root.has("appThemeMode")) {
+                String mode = root.optString("appThemeMode", APP_THEME_DARK);
+                editor.putString(KEY_APP_THEME_MODE,
+                        (APP_THEME_LIGHT.equals(mode) || APP_THEME_AUTO.equals(mode)) ? mode : APP_THEME_DARK);
+            }
+
+            if (root.has("personalDict")) {
+                JSONArray dict = root.optJSONArray("personalDict");
+                if (dict != null) {
+                    editor.putString(KEY_PERSONAL_DICT, dict.toString());
+                }
+            }
+            if (root.has("clipboardPinned")) {
+                JSONArray pinned = root.optJSONArray("clipboardPinned");
+                if (pinned != null) {
+                    editor.putString(KEY_CLIPBOARD_PINNED, pinned.toString());
+                }
+            }
+            return editor.commit();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static List<LearnedWord> loadAllPersonalDictEntries(Context context) {
         String json = getPrefs(context).getString(KEY_PERSONAL_DICT, "[]");
         List<LearnedWord> list = new ArrayList<>();
@@ -779,7 +1075,7 @@ public final class KeyboardPrefs {
             }
         } catch (Exception ignored) {
         }
-        getPrefs(context).edit().putString(KEY_PERSONAL_DICT, array.toString()).apply();
+        getPrefs(context).edit().putString(KEY_PERSONAL_DICT, array.toString()).commit();
     }
 
     private static int clamp(int value, int min, int max) {

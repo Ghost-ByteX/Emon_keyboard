@@ -1,0 +1,254 @@
+package com.emon.keyboard;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.content.Context;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.emon.keyboard.KeyboardLayouts.Mode;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.List;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 36)
+public class BigUpdateTest {
+
+    private Context context;
+
+    @Before
+    public void setUp() {
+        context = ApplicationProvider.getApplicationContext();
+        KeyboardPrefs.getPrefs(context).edit().clear().commit();
+    }
+
+    @Test
+    public void versionCodeIncrementedAndNamePreserved() {
+        assertEquals(27, BuildConfig.VERSION_CODE);
+        assertEquals("2.0", BuildConfig.VERSION_NAME);
+    }
+
+    @Test
+    public void ridmikSpacebarLabelsSwipeCycleDoubleSpaceAndPeriodPopupWork() {
+        assertEquals("English", MyKeyboardService.getSpacebarLabelForMode(Mode.EN));
+        assertEquals("বাংলা", MyKeyboardService.getSpacebarLabelForMode(Mode.BANGLA));
+        assertEquals("অভ্র", MyKeyboardService.getSpacebarLabelForMode(Mode.AVRO));
+
+        assertEquals(Mode.BANGLA, MyKeyboardService.nextModeForSwipe(Mode.EN, 1));
+        assertEquals(Mode.AVRO, MyKeyboardService.nextModeForSwipe(Mode.BANGLA, 1));
+        assertEquals(Mode.EN, MyKeyboardService.nextModeForSwipe(Mode.AVRO, 1));
+        assertEquals(Mode.AVRO, MyKeyboardService.nextModeForSwipe(Mode.EN, -1));
+        assertEquals(Mode.EN, MyKeyboardService.nextModeForSwipe(Mode.BANGLA, -1));
+        assertEquals(Mode.BANGLA, MyKeyboardService.nextModeForSwipe(Mode.AVRO, -1));
+
+        assertEquals(". ", MyKeyboardService.getDoubleSpaceTextForMode(Mode.EN));
+        assertEquals("। ", MyKeyboardService.getDoubleSpaceTextForMode(Mode.BANGLA));
+        assertEquals("। ", MyKeyboardService.getDoubleSpaceTextForMode(Mode.AVRO));
+
+        assertArrayEquals(new String[]{"।", "?", "!", ":", ";"}, MyKeyboardService.PERIOD_POPUP_OPTIONS);
+    }
+
+    @Test
+    public void newPrefsPersistAndClampProperly() {
+        assertEquals(4, KeyboardPrefs.getKeyGapDp(context));
+        KeyboardPrefs.setKeyGapDp(context, 7);
+        assertEquals(7, KeyboardPrefs.getKeyGapDp(context));
+        KeyboardPrefs.setKeyGapDp(context, 99);
+        assertEquals(KeyboardPrefs.MAX_KEY_GAP_DP, KeyboardPrefs.getKeyGapDp(context));
+
+        assertEquals(20, KeyboardPrefs.getFontSizeSp(context));
+        KeyboardPrefs.setFontSizeSp(context, 22);
+        assertEquals(22, KeyboardPrefs.getFontSizeSp(context));
+        KeyboardPrefs.setFontSizeSp(context, 5);
+        assertEquals(KeyboardPrefs.MIN_FONT_SIZE_SP, KeyboardPrefs.getFontSizeSp(context));
+
+        assertEquals(45, KeyboardPrefs.getVibrationStrength(context));
+        KeyboardPrefs.setVibrationStrength(context, 80);
+        assertEquals(80, KeyboardPrefs.getVibrationStrength(context));
+        KeyboardPrefs.setVibrationStrength(context, 200);
+        assertEquals(KeyboardPrefs.MAX_VIBRATION_STRENGTH, KeyboardPrefs.getVibrationStrength(context));
+
+        assertFalse(KeyboardPrefs.isSoundEnabled(context));
+        KeyboardPrefs.setSoundEnabled(context, true);
+        assertTrue(KeyboardPrefs.isSoundEnabled(context));
+
+        assertTrue(KeyboardPrefs.isSuggestionsEnabled(context));
+        KeyboardPrefs.setSuggestionsEnabled(context, false);
+        assertFalse(KeyboardPrefs.isSuggestionsEnabled(context));
+
+        assertTrue(KeyboardPrefs.isAutoCapitalEnabled(context));
+        KeyboardPrefs.setAutoCapitalEnabled(context, false);
+        assertFalse(KeyboardPrefs.isAutoCapitalEnabled(context));
+
+        assertTrue(KeyboardPrefs.isDoubleSpacePeriodEnabled(context));
+        KeyboardPrefs.setDoubleSpacePeriodEnabled(context, false);
+        assertFalse(KeyboardPrefs.isDoubleSpacePeriodEnabled(context));
+
+        assertEquals(KeyboardPrefs.APP_THEME_DARK, KeyboardPrefs.getAppThemeMode(context));
+        KeyboardPrefs.setAppThemeMode(context, KeyboardPrefs.APP_THEME_LIGHT);
+        assertEquals(KeyboardPrefs.APP_THEME_LIGHT, KeyboardPrefs.getAppThemeMode(context));
+        KeyboardPrefs.setAppThemeMode(context, KeyboardPrefs.APP_THEME_AUTO);
+        assertEquals(KeyboardPrefs.APP_THEME_AUTO, KeyboardPrefs.getAppThemeMode(context));
+        KeyboardPrefs.setAppThemeMode(context, "invalid");
+        assertEquals(KeyboardPrefs.APP_THEME_DARK, KeyboardPrefs.getAppThemeMode(context));
+
+        assertFalse(KeyboardPrefs.isIncognitoEnabled(context));
+        assertTrue(KeyboardPrefs.toggleIncognito(context));
+        assertTrue(KeyboardPrefs.isIncognitoEnabled(context));
+        assertFalse(KeyboardPrefs.toggleIncognito(context));
+    }
+
+    @Test
+    public void manualWordAddAndJsonBackupRestoreRoundTrip() {
+        assertFalse(KeyboardPrefs.addManualWord(context, "a", null));
+        assertTrue(KeyboardPrefs.addManualWord(context, "রাহিম", "rahim"));
+        List<KeyboardPrefs.LearnedWord> learned = KeyboardPrefs.getLearnedWords(context);
+        assertEquals(1, learned.size());
+        assertEquals("রাহিম", learned.get(0).word);
+        assertEquals("rahim", learned.get(0).romanKey);
+        assertTrue(learned.get(0).count >= KeyboardPrefs.LEARN_WORD_THRESHOLD);
+
+        // Configure several settings + pinned clipboard
+        KeyboardPrefs.setThemeId(context, KeyboardTheme.ID_GREEN_FOREST);
+        KeyboardPrefs.setKeyGapDp(context, 6);
+        KeyboardPrefs.setFontSizeSp(context, 23);
+        KeyboardPrefs.setVibrationStrength(context, 75);
+        KeyboardPrefs.setSoundEnabled(context, true);
+        KeyboardPrefs.setShowNumberRow(context, false);
+        KeyboardPrefs.setAppThemeMode(context, KeyboardPrefs.APP_THEME_LIGHT);
+        KeyboardPrefs.addClipboardText(context, "important pinned note");
+        KeyboardPrefs.togglePinClipboardItem(context, "important pinned note");
+
+        String json = KeyboardPrefs.exportBackupJson(context);
+        assertNotNull(json);
+        assertTrue(json.contains(KeyboardTheme.ID_GREEN_FOREST));
+        assertTrue(json.contains("রাহিম"));
+        assertTrue(json.contains("important pinned note"));
+
+        // Wipe prefs and restore
+        KeyboardPrefs.getPrefs(context).edit().clear().commit();
+        assertEquals(KeyboardTheme.ID_DARK_TEAL, KeyboardPrefs.getThemeId(context));
+        assertTrue(KeyboardPrefs.getLearnedWords(context).isEmpty());
+        assertTrue(KeyboardPrefs.getPinnedClipboardItems(context).isEmpty());
+
+        assertTrue(KeyboardPrefs.importBackupJson(context, json));
+        assertEquals(KeyboardTheme.ID_GREEN_FOREST, KeyboardPrefs.getThemeId(context));
+        assertEquals(6, KeyboardPrefs.getKeyGapDp(context));
+        assertEquals(23, KeyboardPrefs.getFontSizeSp(context));
+        assertEquals(75, KeyboardPrefs.getVibrationStrength(context));
+        assertTrue(KeyboardPrefs.isSoundEnabled(context));
+        assertFalse(KeyboardPrefs.isShowNumberRow(context));
+        assertEquals(KeyboardPrefs.APP_THEME_LIGHT, KeyboardPrefs.getAppThemeMode(context));
+        assertEquals(1, KeyboardPrefs.getLearnedWords(context).size());
+        assertEquals("রাহিম", KeyboardPrefs.getLearnedWords(context).get(0).word);
+        assertEquals(1, KeyboardPrefs.getPinnedClipboardItems(context).size());
+        assertEquals("important pinned note", KeyboardPrefs.getPinnedClipboardItems(context).get(0).text);
+
+        // Invalid JSON fails safely
+        assertFalse(KeyboardPrefs.importBackupJson(context, "{not-valid-json"));
+        assertFalse(KeyboardPrefs.importBackupJson(context, ""));
+    }
+
+    @Test
+    public void mainActivityHomeHasStatusCardTestBoxAndAllEightMenuCards() {
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().start().resume().get();
+        View decor = activity.getWindow().getDecorView();
+
+        TextView versionBadge = decor.findViewWithTag("hero_version_badge");
+        assertNotNull(versionBadge);
+        assertTrue(versionBadge.getText().toString().contains("2.0"));
+
+        assertNotNull(decor.findViewWithTag("status_card"));
+        assertNotNull(decor.findViewWithTag("test_typing_input"));
+
+        String[] menuTags = {
+                "menu_theme_card",
+                "menu_keymap_card",
+                "menu_settings_card",
+                "menu_clipboard_card",
+                "menu_dict_card",
+                "menu_update_card",
+                "menu_whats_new_card",
+                "menu_dev_card"
+        };
+        for (String tag : menuTags) {
+            assertNotNull("Missing menu card tag: " + tag, decor.findViewWithTag(tag));
+        }
+    }
+
+    @Test
+    public void allSubPagesLaunchSuccessfullyWithoutCrash() {
+        Class<?>[] activities = {
+                ThemeSettingsActivity.class,
+                KeyMapActivity.class,
+                KeyboardSettingsActivity.class,
+                ClipboardActivity.class,
+                PersonalDictionaryActivity.class,
+                UpdateActivity.class,
+                WhatsNewActivity.class,
+                DeveloperInfoActivity.class
+        };
+        for (Class<?> cls : activities) {
+            @SuppressWarnings("unchecked")
+            Class<? extends Activity> actCls = (Class<? extends Activity>) cls;
+            Activity act = Robolectric.buildActivity(actCls).create().start().resume().get();
+            assertNotNull("Failed to launch " + cls.getSimpleName(), act);
+            assertNotNull(act.getWindow().getDecorView());
+        }
+    }
+
+    @Test
+    public void coreAvroAndEnglishSuggestionsRemainIntact() {
+        assertEquals("আমি", AvroParser.parse("ami"));
+        assertEquals("তুমি", AvroParser.parse("tumi"));
+        assertEquals("বিশ্ব", AvroParser.parse("biSwo"));
+
+        EnglishDictionary.init(context);
+        String[] suggestions = SuggestionEngine.getSuggestions(Mode.EN, "hel", "", null);
+        boolean foundHello = false;
+        for (String s : suggestions) {
+            if ("hello".equalsIgnoreCase(s)) {
+                foundHello = true;
+                break;
+            }
+        }
+        assertTrue("Expected 'hello' suggestion for 'hel'", foundHello);
+    }
+
+    @Test
+    public void textEditPanelRendersAllActions() {
+        final String[] lastAction = {""};
+        TextEditPanelView panel = new TextEditPanelView(context, new TextEditPanelView.Listener() {
+            @Override public void onAction(TextEditPanelView.Action action) { lastAction[0] = action.name(); }
+            @Override public void onCloseRequested() { lastAction[0] = "CLOSE"; }
+            @Override public void onHapticFeedback(View view) {}
+        });
+        assertNotNull(panel);
+        assertTrue(panel.getChildCount() >= 2);
+        String[] tags = {
+                "text_edit_select_all",
+                "text_edit_copy",
+                "text_edit_cut",
+                "text_edit_paste",
+                "text_edit_undo",
+                "text_edit_close"
+        };
+        for (String tag : tags) {
+            assertNotNull("Missing action tag: " + tag, panel.findViewWithTag(tag));
+        }
+    }
+}

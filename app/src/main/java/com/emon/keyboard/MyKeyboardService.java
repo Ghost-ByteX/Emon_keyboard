@@ -7,29 +7,36 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.SoundEffectConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -40,26 +47,39 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * EMON KEYBOARD System IME Service.
- * - Top toolbar: [EN] [বাংলা] [Avro] [📋] [?123]
- * - Suggestion bar directly below toolbar: 3 suggestions, center bold, real-time EN/বাংলা/Avro
- * - Clipboard history panel (last 20 items, pin/delete, Clear All)
- * - Categorized scrollable Emoji panel (9 tabs, 400+ emojis, recent history)
- * - Bottom row: [।] [😊] [,] [Space] [.] [?] [!] [Enter] with 500ms comma long-press settings
- * - Live customizable height, key size, and bottom padding via SharedPreferences
+ * EMON KEYBOARD System IME Service (Ridmik-style layout + Premium dark design).
+ * - Toolbar: [EN] [বাংলা] [Avro]  ...  [clipboard outline] [mic outline] [?123]
+ * - Suggestion bar: 3 suggestions, center bold teal, thin dividers, height 46dp
+ * - Main rows: QWERTY with subtle corner digits (long-press), centered home row, wider shift & backspace
+ * - Bottom row: [?123] [emoji outline] [,] [◀ SPACE ▶] [.] [⏎]
+ *   - Spacebar mathematically centered (40.8% width)
+ *   - Swipe spacebar left/right switches EN/বাংলা/Avro (120ms fade)
+ *   - Hold + drag spacebar moves cursor
+ *   - Long-press '.' opens selectable popup strip: । ? ! : ;
+ *   - Long-press ',' opens Settings
+ * - Long-press clipboard opens Text Edit Panel (Select All, Copy, Cut, Paste, Undo)
+ * - Long-press mic opens quick options strip (Voice language বাংলা/EN + Incognito toggle)
  */
 public class MyKeyboardService extends InputMethodService {
+
+    public static final String[] PERIOD_POPUP_OPTIONS = {"।", "?", "!", ":", ";"};
 
     private static final long BACKSPACE_INITIAL_DELAY_MS = 350L;
     private static final long BACKSPACE_CHAR_INTERVAL_MS = 55L;
     private static final long BACKSPACE_WORD_THRESHOLD_MS = 1000L;
     private static final long BACKSPACE_WORD_INTERVAL_MS = 130L;
     private static final long DOUBLE_TAP_SPACE_MS = 380L;
-    private static final long COMMA_SETTINGS_LONG_PRESS_MS = 500L;
-    private static final long DIGIT_LONG_PRESS_MS = 400L;
-    private static final long SYMBOLS_LONG_PRESS_MS = 400L;
-    private static final long VOICE_LONG_PRESS_MS = 650L;
+    private static final long COMMA_SETTINGS_LONG_PRESS_MS = 480L;
+    private static final long PERIOD_POPUP_LONG_PRESS_MS = 320L;
+    private static final long DIGIT_LONG_PRESS_MS = 380L;
+    private static final long SYMBOLS_LONG_PRESS_MS = 380L;
+    private static final long CLIPBOARD_EDIT_LONG_PRESS_MS = 420L;
+    private static final long MIC_OPTIONS_LONG_PRESS_MS = 420L;
     private static final long ENTER_ONE_HAND_LONG_PRESS_MS = 500L;
+    private static final long SPACE_CURSOR_HOLD_MS = 260L;
+    private static final long MODE_FADE_MS = 120L;
+    private static final long SUGGESTION_FADE_MS = 100L;
+    private static final long KEY_GLOW_DURATION_MS = 70L;
 
     private static volatile WeakReference<MyKeyboardService> activeServiceRef;
 
@@ -71,14 +91,23 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isNumpadPanel = false;
     private boolean isEmojiPanel = false;
     private boolean isClipboardPanel = false;
+    private boolean isTextEditPanel = false;
     private boolean isPasswordField = false;
 
     private boolean hapticEnabled = true;
+    private int vibrationStrength = KeyboardPrefs.DEFAULT_VIBRATION_STRENGTH;
+    private boolean soundEnabled = KeyboardPrefs.DEFAULT_SOUND_ENABLED;
+    private boolean suggestionsEnabled = KeyboardPrefs.DEFAULT_SUGGESTIONS_ENABLED;
+    private boolean autoCapitalEnabled = KeyboardPrefs.DEFAULT_AUTO_CAPITAL_ENABLED;
+    private boolean doubleSpacePeriodEnabled = KeyboardPrefs.DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED;
+    private boolean incognitoEnabled = false;
     private boolean showNumberRow = KeyboardPrefs.DEFAULT_SHOW_NUMBER_ROW;
     private boolean oneHandEnabled = false;
     private String oneHandSide = KeyboardPrefs.ONE_HAND_SIDE_RIGHT;
     private int heightPercent = KeyboardPrefs.DEFAULT_HEIGHT_PERCENT;
     private int keySizePercent = KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT;
+    private int keyGapDp = KeyboardPrefs.DEFAULT_KEY_GAP_DP;
+    private int fontSizeSp = KeyboardPrefs.DEFAULT_FONT_SIZE_SP;
     private int bottomPaddingDp = KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP;
     private int lastNavBarBottomInsetPx = 0;
 
@@ -93,11 +122,17 @@ public class MyKeyboardService extends InputMethodService {
     private long backspaceDownTimeMs = 0L;
     private boolean commaLongPressTriggered = false;
     private boolean symbolsLongPressTriggered = false;
+    private boolean clipboardLongPressTriggered = false;
     private boolean micLongPressTriggered = false;
     private boolean enterLongPressTriggered = false;
+    private boolean periodPopupActive = false;
+    private int periodPopupSelectedIndex = 0;
     private boolean keyLongPressTriggered = false;
     private Runnable pendingKeyLongPress;
+    private Runnable pendingSpaceHold;
 
+    private Vibrator vibrator;
+    private AudioManager audioManager;
     private ClipboardManager clipboardManager;
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener =
             this::captureCurrentClipboardItem;
@@ -112,6 +147,9 @@ public class MyKeyboardService extends InputMethodService {
     private TextView btnRightExit;
     private LinearLayout rootContainer;
     private LinearLayout toolbarLayout;
+    private LinearLayout micOptionsStrip;
+    private TextView tvVoiceLangOption;
+    private TextView tvIncognitoOption;
     private View toolbarDividerView;
     private LinearLayout suggestionBar;
     private View suggestionDivider;
@@ -120,22 +158,31 @@ public class MyKeyboardService extends InputMethodService {
     private NumpadPanelView numpadPanelView;
     private EmojiPanelView emojiPanelView;
     private ClipboardPanelView clipboardPanelView;
+    private TextEditPanelView textEditPanelView;
 
     private TextView chipEn;
     private TextView chipBangla;
     private TextView chipAvro;
-    private TextView btnClipboardToggle;
-    private TextView btnMicToggle;
+    private FrameLayout btnClipboardToggle;
+    private ImageView ivClipboardIcon;
+    private FrameLayout btnMicToggle;
+    private ImageView ivMicIcon;
+    private ImageView ivIncognitoBadge;
     private TextView btnSymbolsToggle;
 
     private final TextView[] suggestionViews = new TextView[3];
     private final String[] currentSuggestions = new String[]{"", "", ""};
 
     private final List<KeySlot> activeLetterSlots = new ArrayList<>();
-    private TextView activeShiftBtn;
+    private FrameLayout activeShiftBtn;
+    private TextView activeShiftText;
+    private ImageView activeShiftIcon;
 
     private PopupWindow keyPopupWindow;
     private TextView keyPopupText;
+    private PopupWindow stripPopupWindow;
+    private LinearLayout stripPopupContainer;
+    private final List<TextView> stripPopupItems = new ArrayList<>();
     private final int[] popupAnchorLoc = new int[2];
 
     private KeyboardTheme activeTheme = KeyboardTheme.DARK_TEAL;
@@ -148,10 +195,26 @@ public class MyKeyboardService extends InputMethodService {
 
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (prefs, key) -> {
-                if (KeyboardPrefs.KEY_HAPTIC_ENABLED.equals(key)) {
-                    hapticEnabled = prefs.getBoolean(KeyboardPrefs.KEY_HAPTIC_ENABLED, true);
+                if (KeyboardPrefs.KEY_HAPTIC_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_VIBRATION_STRENGTH.equals(key)
+                        || KeyboardPrefs.KEY_SOUND_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_AUTO_CAPITAL_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_DOUBLE_SPACE_PERIOD_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_INCOGNITO_ENABLED.equals(key)) {
+                    repeatHandler.post(() -> {
+                        loadTypingFeelPrefs();
+                        updateToolbarState();
+                    });
+                } else if (KeyboardPrefs.KEY_SUGGESTIONS_ENABLED.equals(key)) {
+                    repeatHandler.post(() -> {
+                        loadTypingFeelPrefs();
+                        updateToolbarState();
+                        refreshSuggestions();
+                    });
                 } else if (KeyboardPrefs.KEY_HEIGHT_PERCENT.equals(key)
                         || KeyboardPrefs.KEY_SIZE_PERCENT.equals(key)
+                        || KeyboardPrefs.KEY_KEY_GAP_DP.equals(key)
+                        || KeyboardPrefs.KEY_FONT_SIZE_SP.equals(key)
                         || KeyboardPrefs.KEY_BOTTOM_PADDING_DP.equals(key)
                         || KeyboardPrefs.KEY_SHOW_NUMBER_ROW.equals(key)
                         || KeyboardPrefs.KEY_ONE_HAND_ENABLED.equals(key)
@@ -190,50 +253,78 @@ public class MyKeyboardService extends InputMethodService {
         }
     };
 
-    private final Runnable commaLongPressRunnable = new Runnable() {
-        @Override
-        public void run() {
-            commaLongPressTriggered = true;
-            dismissKeyPopup();
-            if (rootContainer != null) {
-                performTapHaptic(rootContainer);
-            }
-            openKeyboardSettingsScreen();
+    private final Runnable commaLongPressRunnable = () -> {
+        commaLongPressTriggered = true;
+        dismissKeyPopup();
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
         }
+        openKeyboardSettingsScreen();
     };
 
-    private final Runnable symbolsLongPressRunnable = new Runnable() {
-        @Override
-        public void run() {
-            symbolsLongPressTriggered = true;
-            if (rootContainer != null) {
-                performTapHaptic(rootContainer);
-            }
-            openNumpadPanel();
+    private final Runnable symbolsLongPressRunnable = () -> {
+        symbolsLongPressTriggered = true;
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
         }
+        openNumpadPanel();
     };
 
-    private final Runnable micLongPressRunnable = new Runnable() {
-        @Override
-        public void run() {
-            micLongPressTriggered = true;
-            if (rootContainer != null) {
-                performTapHaptic(rootContainer);
-            }
-            toggleVoiceLanguage();
+    private final Runnable clipboardLongPressRunnable = () -> {
+        clipboardLongPressTriggered = true;
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
         }
+        openTextEditPanel();
     };
 
-    private final Runnable enterLongPressRunnable = new Runnable() {
-        @Override
-        public void run() {
-            enterLongPressTriggered = true;
-            if (rootContainer != null) {
-                performTapHaptic(rootContainer);
-            }
-            toggleOneHandMode();
+    private final Runnable micLongPressRunnable = () -> {
+        micLongPressTriggered = true;
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
         }
+        toggleMicOptionsStrip();
     };
+
+    private final Runnable enterLongPressRunnable = () -> {
+        enterLongPressTriggered = true;
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
+        }
+        toggleOneHandMode();
+    };
+
+    // ---- Static helpers (also exercised by unit tests) ----
+
+    public static String getSpacebarLabelForMode(Mode mode) {
+        if (mode == Mode.EN) {
+            return "English";
+        } else if (mode == Mode.BANGLA) {
+            return "বাংলা";
+        } else {
+            return "অভ্র";
+        }
+    }
+
+    public static Mode nextModeForSwipe(Mode current, int direction) {
+        Mode[] order = {Mode.EN, Mode.BANGLA, Mode.AVRO};
+        int idx = 0;
+        for (int i = 0; i < order.length; i++) {
+            if (order[i] == current) {
+                idx = i;
+                break;
+            }
+        }
+        if (direction >= 0) {
+            return order[(idx + 1) % order.length];
+        } else {
+            return order[(idx + order.length - 1) % order.length];
+        }
+    }
+
+    public static String getDoubleSpaceTextForMode(Mode mode) {
+        return mode == Mode.EN ? ". " : "। ";
+    }
 
     private void cancelPendingKeyLongPress() {
         if (pendingKeyLongPress != null) {
@@ -241,6 +332,13 @@ public class MyKeyboardService extends InputMethodService {
             pendingKeyLongPress = null;
         }
         keyLongPressTriggered = false;
+    }
+
+    private void cancelPendingSpaceHold() {
+        if (pendingSpaceHold != null) {
+            repeatHandler.removeCallbacks(pendingSpaceHold);
+            pendingSpaceHold = null;
+        }
     }
 
     private static final class KeySlot {
@@ -261,9 +359,11 @@ public class MyKeyboardService extends InputMethodService {
         activeServiceRef = new WeakReference<>(this);
         final Context appContext = getApplicationContext();
         new Thread(() -> EnglishDictionary.init(appContext), "emon-dict-init").start();
+        vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         loadThemePrefs();
         loadSizePrefs();
-        hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
+        loadTypingFeelPrefs();
         KeyboardPrefs.getPrefs(this).registerOnSharedPreferenceChangeListener(prefsListener);
 
         clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -281,9 +381,11 @@ public class MyKeyboardService extends InputMethodService {
         }
         repeatHandler.removeCallbacks(commaLongPressRunnable);
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
+        repeatHandler.removeCallbacks(clipboardLongPressRunnable);
         repeatHandler.removeCallbacks(micLongPressRunnable);
         repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
+        cancelPendingSpaceHold();
         if (activeServiceRef != null && activeServiceRef.get() == this) {
             activeServiceRef.clear();
         }
@@ -291,8 +393,19 @@ public class MyKeyboardService extends InputMethodService {
             numpadPanelView.cancelPendingLongPress();
         }
         dismissKeyPopup();
+        dismissStripPopup();
         stopBackspaceRepeat();
         super.onDestroy();
+    }
+
+    private void loadTypingFeelPrefs() {
+        hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
+        vibrationStrength = KeyboardPrefs.getVibrationStrength(this);
+        soundEnabled = KeyboardPrefs.isSoundEnabled(this);
+        suggestionsEnabled = KeyboardPrefs.isSuggestionsEnabled(this);
+        autoCapitalEnabled = KeyboardPrefs.isAutoCapitalEnabled(this);
+        doubleSpacePeriodEnabled = KeyboardPrefs.isDoubleSpacePeriodEnabled(this);
+        incognitoEnabled = KeyboardPrefs.isIncognitoEnabled(this);
     }
 
     private void loadSizePrefs() {
@@ -301,6 +414,8 @@ public class MyKeyboardService extends InputMethodService {
         oneHandSide = KeyboardPrefs.getOneHandSide(this);
         heightPercent = KeyboardPrefs.getHeightPercent(this);
         keySizePercent = KeyboardPrefs.getKeySizePercent(this);
+        keyGapDp = KeyboardPrefs.getKeyGapDp(this);
+        fontSizeSp = KeyboardPrefs.getFontSizeSp(this);
         bottomPaddingDp = KeyboardPrefs.getBottomPaddingDp(this);
     }
 
@@ -314,18 +429,25 @@ public class MyKeyboardService extends InputMethodService {
         hasPhotoBg = KeyboardBackgroundHelper.hasSavedPhoto(this);
     }
 
+    private int resolvedKeyOpacity() {
+        // Keep keys semi-transparent dark and readable over custom photo themes
+        return hasPhotoBg ? Math.max(58, Math.min(82, keyOpacityPercent)) : keyOpacityPercent;
+    }
+
     private void applyThemeToAllViews() {
         if (rootFrame == null || rootContainer == null) {
             return;
         }
         hasPhotoBg = KeyboardBackgroundHelper.hasSavedPhoto(this);
-        rootFrame.setBackgroundColor(activeTheme.bgColor);
+        int topRadius = dp(18);
+        rootFrame.setTopCornerRadiusPx(topRadius);
+        rootFrame.setBackground(KeyboardTheme.createKeyboardShellDrawable(activeTheme, topRadius, dp(1)));
         rootContainer.setBackgroundColor(Color.TRANSPARENT);
 
         if (hasPhotoBg) {
             Bitmap bmp = KeyboardBackgroundHelper.loadBackgroundBitmap(this, bgBlurRadius);
             if (bmp != null) {
-                rootFrame.applyBackgroundPhoto(bmp, bgDarknessPercent);
+                rootFrame.applyBackgroundPhoto(bmp, Math.max(bgDarknessPercent, 35));
             } else {
                 hasPhotoBg = false;
                 rootFrame.clearBackgroundPhoto();
@@ -336,8 +458,13 @@ public class MyKeyboardService extends InputMethodService {
 
         if (toolbarLayout != null) {
             toolbarLayout.setBackgroundColor(hasPhotoBg
-                    ? KeyboardTheme.applyOpacity(activeTheme.stripBgColor, Math.max(25, keyOpacityPercent / 2))
+                    ? KeyboardTheme.applyOpacity(activeTheme.stripBgColor, 65)
                     : activeTheme.stripBgColor);
+        }
+        if (micOptionsStrip != null) {
+            micOptionsStrip.setBackgroundColor(hasPhotoBg
+                    ? KeyboardTheme.applyOpacity(activeTheme.keySpecialColor, 85)
+                    : activeTheme.keySpecialColor);
         }
         if (toolbarDividerView != null) {
             toolbarDividerView.setBackgroundColor(
@@ -346,7 +473,7 @@ public class MyKeyboardService extends InputMethodService {
         }
         if (suggestionBar != null) {
             suggestionBar.setBackgroundColor(hasPhotoBg
-                    ? KeyboardTheme.applyOpacity(activeTheme.suggestionBgColor, Math.max(25, keyOpacityPercent / 2))
+                    ? KeyboardTheme.applyOpacity(activeTheme.suggestionBgColor, 60)
                     : activeTheme.suggestionBgColor);
         }
         if (suggestionDivider != null) {
@@ -377,18 +504,28 @@ public class MyKeyboardService extends InputMethodService {
                     dp(Math.min(16, cornerRadiusDp + 2))
             ));
         }
+        if (stripPopupContainer != null) {
+            stripPopupContainer.setBackground(createRoundedDrawable(
+                    activeTheme.popupBgColor,
+                    activeTheme.accentColor,
+                    dp(14)
+            ));
+        }
 
+        int panelOpacity = resolvedKeyOpacity();
         if (emojiPanelView != null) {
-            emojiPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+            emojiPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
         }
         if (clipboardPanelView != null) {
-            clipboardPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+            clipboardPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
         }
         if (numpadPanelView != null) {
-            numpadPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, keyOpacityPercent, hasPhotoBg);
+            numpadPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
+        }
+        if (textEditPanelView != null) {
+            textEditPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
         }
         applyOneHandThemeColors();
-
         updateToolbarState();
         rebuildKeyboardBody();
     }
@@ -402,9 +539,11 @@ public class MyKeyboardService extends InputMethodService {
     public View onCreateInputView() {
         loadThemePrefs();
         loadSizePrefs();
+        loadTypingFeelPrefs();
 
         rootFrame = new KeyboardBackgroundContainer(this);
-        rootFrame.setBackgroundColor(activeTheme.bgColor);
+        rootFrame.setTopCornerRadiusPx(dp(18));
+        rootFrame.setBackground(KeyboardTheme.createKeyboardShellDrawable(activeTheme, dp(18), dp(1)));
         rootFrame.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -440,12 +579,14 @@ public class MyKeyboardService extends InputMethodService {
         });
 
         initKeyPopup();
+        initStripPopup();
         buildTopToolbar();
+        buildMicOptionsStrip();
         buildSuggestionBar();
 
         keysContainer = new LinearLayout(this);
         keysContainer.setOrientation(LinearLayout.VERTICAL);
-        keysContainer.setPadding(dp(4), dp(4), dp(4), dp(4));
+        keysContainer.setPadding(dp(4), dp(4), dp(4), dp(2));
         rootContainer.addView(keysContainer, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -508,27 +649,36 @@ public class MyKeyboardService extends InputMethodService {
                 computePanelHeightPx()
         ));
 
+        textEditPanelView = new TextEditPanelView(this, new TextEditPanelView.Listener() {
+            @Override
+            public void onAction(TextEditPanelView.Action action) {
+                performTextEditAction(action);
+            }
+
+            @Override
+            public void onCloseRequested() {
+                isTextEditPanel = false;
+                updateToolbarState();
+                rebuildKeyboardBody();
+                refreshSuggestions();
+            }
+
+            @Override
+            public void onHapticFeedback(View view) {
+                performTapHaptic(view);
+            }
+        });
+        textEditPanelView.setVisibility(View.GONE);
+        rootContainer.addView(textEditPanelView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                computePanelHeightPx()
+        ));
+
         numpadPanelView = new NumpadPanelView(this, new NumpadPanelView.Listener() {
-            @Override
-            public void onDigitPressed(String digit) {
-                commitDigitText(digit);
-            }
-
-            @Override
-            public void onSymbolPressed(String symbol) {
-                onPunctuationPressed(symbol);
-            }
-
-            @Override
-            public void onSpacePressed() {
-                MyKeyboardService.this.onSpacePressed();
-            }
-
-            @Override
-            public void onEnterPressed() {
-                MyKeyboardService.this.onEnterPressed();
-            }
-
+            @Override public void onDigitPressed(String digit) { commitDigitText(digit); }
+            @Override public void onSymbolPressed(String symbol) { onPunctuationPressed(symbol); }
+            @Override public void onSpacePressed() { MyKeyboardService.this.onSpacePressed(); }
+            @Override public void onEnterPressed() { MyKeyboardService.this.onEnterPressed(); }
             @Override
             public void onCloseRequested() {
                 isNumpadPanel = false;
@@ -536,7 +686,6 @@ public class MyKeyboardService extends InputMethodService {
                 rebuildKeyboardBody();
                 refreshSuggestions();
             }
-
             @Override
             public void onOpenSymbols() {
                 isNumpadPanel = false;
@@ -545,26 +694,10 @@ public class MyKeyboardService extends InputMethodService {
                 updateToolbarState();
                 rebuildKeyboardBody();
             }
-
-            @Override
-            public void onAttachBackspace(TextView backspaceBtn) {
-                attachBackspaceTouchListener(backspaceBtn);
-            }
-
-            @Override
-            public void onShowPopup(View anchor, String label) {
-                showKeyPopup(anchor, label);
-            }
-
-            @Override
-            public void onDismissPopup() {
-                dismissKeyPopup();
-            }
-
-            @Override
-            public void onHapticFeedback(View view) {
-                performTapHaptic(view);
-            }
+            @Override public void onAttachBackspace(TextView backspaceBtn) { attachBackspaceTouchListener(backspaceBtn); }
+            @Override public void onShowPopup(View anchor, String label) { showKeyPopup(anchor, label); }
+            @Override public void onDismissPopup() { dismissKeyPopup(); }
+            @Override public void onHapticFeedback(View view) { performTapHaptic(view); }
         });
         numpadPanelView.setVisibility(View.GONE);
         rootContainer.addView(numpadPanelView, new LinearLayout.LayoutParams(
@@ -698,31 +831,24 @@ public class MyKeyboardService extends InputMethodService {
     private void applyRootBottomPadding() {
         if (oneHandRow != null) {
             int customBottomPx = dp(bottomPaddingDp);
-            oneHandRow.setPadding(0, 0, 0, Math.max(lastNavBarBottomInsetPx, dp(2)) + customBottomPx);
-        } else if (rootContainer != null) {
-            int customBottomPx = dp(bottomPaddingDp);
-            rootContainer.setPadding(0, 0, 0, Math.max(lastNavBarBottomInsetPx, dp(2)) + customBottomPx);
+            oneHandRow.setPadding(0, dp(3), 0, Math.max(lastNavBarBottomInsetPx, dp(2)) + customBottomPx);
         }
     }
 
     private int computePanelHeightPx() {
-        return Math.max(dp(200), scaledHeightPx(248));
+        return Math.max(dp(220), scaledHeightPx(264));
     }
 
     private void applyPanelHeights() {
         int panelH = computePanelHeightPx();
-        if (emojiPanelView != null) {
-            ViewGroup.LayoutParams lp = emojiPanelView.getLayoutParams();
-            if (lp != null) {
-                lp.height = panelH;
-                emojiPanelView.setLayoutParams(lp);
-            }
-        }
-        if (clipboardPanelView != null) {
-            ViewGroup.LayoutParams lp = clipboardPanelView.getLayoutParams();
-            if (lp != null) {
-                lp.height = panelH;
-                clipboardPanelView.setLayoutParams(lp);
+        View[] panels = {emojiPanelView, clipboardPanelView, textEditPanelView};
+        for (View panel : panels) {
+            if (panel != null) {
+                ViewGroup.LayoutParams lp = panel.getLayoutParams();
+                if (lp != null) {
+                    lp.height = panelH;
+                    panel.setLayoutParams(lp);
+                }
             }
         }
     }
@@ -731,12 +857,15 @@ public class MyKeyboardService extends InputMethodService {
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         isPasswordField = KeyboardPrefs.isPasswordEditorInfo(info);
-        hapticEnabled = KeyboardPrefs.isHapticEnabled(this);
         loadThemePrefs();
         loadSizePrefs();
+        loadTypingFeelPrefs();
         captureCurrentClipboardItem();
         clearAvroBufferWithoutCommit();
         lastSpaceTapTimeMs = 0L;
+        if (micOptionsStrip != null) {
+            micOptionsStrip.setVisibility(View.GONE);
+        }
         if (rootContainer != null) {
             applyOneHandLayout();
             applyRootBottomPadding();
@@ -759,13 +888,16 @@ public class MyKeyboardService extends InputMethodService {
         super.onFinishInputView(finishingInput);
         repeatHandler.removeCallbacks(commaLongPressRunnable);
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
+        repeatHandler.removeCallbacks(clipboardLongPressRunnable);
         repeatHandler.removeCallbacks(micLongPressRunnable);
         repeatHandler.removeCallbacks(enterLongPressRunnable);
         cancelPendingKeyLongPress();
+        cancelPendingSpaceHold();
         if (numpadPanelView != null) {
             numpadPanelView.cancelPendingLongPress();
         }
         dismissKeyPopup();
+        dismissStripPopup();
         stopBackspaceRepeat();
         commitPendingAvro();
     }
@@ -806,6 +938,8 @@ public class MyKeyboardService extends InputMethodService {
         }
     }
 
+    // ---- Popups (single letter preview + long-press options strip) ----
+
     private void initKeyPopup() {
         keyPopupText = new TextView(this);
         keyPopupText.setTextColor(activeTheme.popupTextColor);
@@ -819,7 +953,7 @@ public class MyKeyboardService extends InputMethodService {
         ));
         keyPopupText.setElevation(dp(8));
 
-        keyPopupWindow = new PopupWindow(keyPopupText, dp(54), dp(62), false);
+        keyPopupWindow = new PopupWindow(keyPopupText, dp(52), dp(60), false);
         keyPopupWindow.setTouchable(false);
         keyPopupWindow.setClippingEnabled(false);
         keyPopupWindow.setAnimationStyle(0);
@@ -835,8 +969,8 @@ public class MyKeyboardService extends InputMethodService {
         keyPopupText.setText(label);
         anchor.getLocationInWindow(popupAnchorLoc);
 
-        int popupW = dp(54);
-        int popupH = dp(62);
+        int popupW = dp(52);
+        int popupH = dp(60);
         int x = popupAnchorLoc[0] + (anchor.getWidth() - popupW) / 2;
         int y = popupAnchorLoc[1] - popupH - dp(6);
 
@@ -853,36 +987,156 @@ public class MyKeyboardService extends InputMethodService {
         }
     }
 
-    /**
-     * Top toolbar row: [EN] [বাংলা] [Avro] [📋] [🎤] [?123]
-     */
+    private void initStripPopup() {
+        stripPopupContainer = new LinearLayout(this);
+        stripPopupContainer.setOrientation(LinearLayout.HORIZONTAL);
+        stripPopupContainer.setGravity(Gravity.CENTER_VERTICAL);
+        stripPopupContainer.setPadding(dp(6), dp(4), dp(6), dp(4));
+        stripPopupContainer.setElevation(dp(10));
+        stripPopupContainer.setBackground(createRoundedDrawable(
+                activeTheme.popupBgColor,
+                activeTheme.accentColor,
+                dp(14)
+        ));
+
+        stripPopupWindow = new PopupWindow(stripPopupContainer,
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), false);
+        stripPopupWindow.setTouchable(false);
+        stripPopupWindow.setClippingEnabled(false);
+        stripPopupWindow.setAnimationStyle(0);
+    }
+
+    private void showStripPopup(View anchor, String[] options, int initialSelected) {
+        if (stripPopupWindow == null || stripPopupContainer == null
+                || rootContainer == null || rootContainer.getWindowToken() == null) {
+            return;
+        }
+        stripPopupContainer.removeAllViews();
+        stripPopupItems.clear();
+        for (int i = 0; i < options.length; i++) {
+            TextView tv = new TextView(this);
+            tv.setText(options[i]);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            tv.setTypeface(Typeface.DEFAULT_BOLD);
+            tv.setGravity(Gravity.CENTER);
+            tv.setMinimumWidth(dp(40));
+            tv.setMinimumHeight(dp(40));
+            stripPopupContainer.addView(tv, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            stripPopupItems.add(tv);
+        }
+        highlightStripPopupIndex(initialSelected);
+
+        stripPopupContainer.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int popupW = stripPopupContainer.getMeasuredWidth();
+        int popupH = dp(48);
+        anchor.getLocationInWindow(popupAnchorLoc);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int x = popupAnchorLoc[0] + (anchor.getWidth() - popupW) / 2;
+        x = Math.max(dp(8), Math.min(screenW - popupW - dp(8), x));
+        int y = popupAnchorLoc[1] - popupH - dp(8);
+
+        if (stripPopupWindow.isShowing()) {
+            stripPopupWindow.update(x, y, popupW, popupH);
+        } else {
+            stripPopupWindow.showAtLocation(rootContainer, Gravity.NO_GRAVITY, x, y);
+        }
+    }
+
+    private void highlightStripPopupIndex(int index) {
+        for (int i = 0; i < stripPopupItems.size(); i++) {
+            TextView tv = stripPopupItems.get(i);
+            boolean sel = (i == index);
+            if (sel) {
+                tv.setBackground(createRoundedDrawable(activeTheme.accentColor, Color.TRANSPARENT, dp(10)));
+                tv.setTextColor(activeTheme.accentTextColor);
+            } else {
+                tv.setBackground(null);
+                tv.setTextColor(activeTheme.popupTextColor);
+            }
+        }
+    }
+
+    private void dismissStripPopup() {
+        if (stripPopupWindow != null && stripPopupWindow.isShowing()) {
+            stripPopupWindow.dismiss();
+        }
+    }
+
+    // ---- Top Toolbar: [EN] [বাংলা] [Avro] .... [clipboard] [mic] [?123] ----
+
     private void buildTopToolbar() {
         toolbarLayout = new LinearLayout(this);
         toolbarLayout.setOrientation(LinearLayout.HORIZONTAL);
         toolbarLayout.setGravity(Gravity.CENTER_VERTICAL);
         toolbarLayout.setBackgroundColor(activeTheme.stripBgColor);
-        toolbarLayout.setPadding(dp(4), dp(5), dp(4), dp(5));
+        toolbarLayout.setPadding(dp(6), dp(6), dp(6), dp(5));
 
-        chipEn = createToolbarChip("EN", 0.92f, () -> switchToMode(Mode.EN));
-        chipBangla = createToolbarChip("বাংলা", 1.12f, () -> switchToMode(Mode.BANGLA));
-        chipAvro = createToolbarChip("Avro", 1.0f, () -> switchToMode(Mode.AVRO));
+        chipEn = createModeChip("EN", () -> switchToMode(Mode.EN));
+        chipBangla = createModeChip("বাংলা", () -> switchToMode(Mode.BANGLA));
+        chipAvro = createModeChip("Avro", () -> switchToMode(Mode.AVRO));
 
-        btnClipboardToggle = createToolbarChip("📋", 0.78f, () -> {
-            commitPendingAvro();
-            captureCurrentClipboardItem();
-            isEmojiPanel = false;
-            isSymbolsPanel = false;
-            isNumpadPanel = false;
-            isClipboardPanel = !isClipboardPanel;
-            updateToolbarState();
-            rebuildKeyboardBody();
-            refreshSuggestions();
+        toolbarLayout.addView(chipEn);
+        toolbarLayout.addView(chipBangla);
+        toolbarLayout.addView(chipAvro);
+
+        // Flexible spacer pushes action icons to the right
+        toolbarLayout.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        // Incognito active indicator icon (visible only when ON)
+        ivIncognitoBadge = new ImageView(this);
+        ivIncognitoBadge.setImageResource(R.drawable.ic_outline_incognito);
+        ivIncognitoBadge.setColorFilter(activeTheme.accentColor, PorterDuff.Mode.SRC_IN);
+        ivIncognitoBadge.setContentDescription(getString(R.string.cd_incognito_active));
+        ivIncognitoBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams incLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        incLp.setMargins(0, 0, dp(4), 0);
+        toolbarLayout.addView(ivIncognitoBadge, incLp);
+
+        // Clipboard outline icon (tap = clipboard, long-press = Text Edit Panel)
+        btnClipboardToggle = createToolbarIconButton(R.drawable.ic_outline_clipboard,
+                getString(R.string.cd_clipboard));
+        btnClipboardToggle.setTag("toolbar_clipboard_button");
+        ivClipboardIcon = (ImageView) btnClipboardToggle.getChildAt(0);
+        btnClipboardToggle.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    clipboardLongPressTriggered = false;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    repeatHandler.removeCallbacks(clipboardLongPressRunnable);
+                    repeatHandler.postDelayed(clipboardLongPressRunnable, CLIPBOARD_EDIT_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    repeatHandler.removeCallbacks(clipboardLongPressRunnable);
+                    animateKeyUp(v);
+                    if (!clipboardLongPressTriggered) {
+                        commitPendingAvro();
+                        captureCurrentClipboardItem();
+                        isEmojiPanel = false;
+                        isSymbolsPanel = false;
+                        isNumpadPanel = false;
+                        isTextEditPanel = false;
+                        isClipboardPanel = !isClipboardPanel;
+                        updateToolbarState();
+                        rebuildKeyboardBody();
+                        refreshSuggestions();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    repeatHandler.removeCallbacks(clipboardLongPressRunnable);
+                    animateKeyUp(v);
+                    return true;
+                default:
+                    return false;
+            }
         });
-        btnClipboardToggle.setContentDescription(getString(R.string.cd_clipboard));
+        toolbarLayout.addView(btnClipboardToggle);
 
-        btnMicToggle = createToolbarChip("🎤", 0.78f, () -> {});
+        // Mic outline icon (tap = voice typing, long-press = language & incognito strip)
+        btnMicToggle = createToolbarIconButton(R.drawable.ic_outline_mic,
+                getString(R.string.cd_voice_mic));
         btnMicToggle.setTag("toolbar_voice_mic_button");
-        btnMicToggle.setContentDescription(getString(R.string.cd_voice_mic));
+        ivMicIcon = (ImageView) btnMicToggle.getChildAt(0);
         btnMicToggle.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -890,7 +1144,7 @@ public class MyKeyboardService extends InputMethodService {
                     animateKeyDown(v);
                     performTapHaptic(v);
                     repeatHandler.removeCallbacks(micLongPressRunnable);
-                    repeatHandler.postDelayed(micLongPressRunnable, VOICE_LONG_PRESS_MS);
+                    repeatHandler.postDelayed(micLongPressRunnable, MIC_OPTIONS_LONG_PRESS_MS);
                     return true;
                 case MotionEvent.ACTION_UP:
                     repeatHandler.removeCallbacks(micLongPressRunnable);
@@ -907,9 +1161,23 @@ public class MyKeyboardService extends InputMethodService {
                     return false;
             }
         });
+        toolbarLayout.addView(btnMicToggle);
 
-        btnSymbolsToggle = createToolbarChip("?123", 0.95f, () -> {});
+        // ?123 button (tap = symbols, long-press = numpad)
+        btnSymbolsToggle = new TextView(this);
+        btnSymbolsToggle.setText("?123");
+        btnSymbolsToggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        btnSymbolsToggle.setTypeface(Typeface.DEFAULT_BOLD);
+        btnSymbolsToggle.setGravity(Gravity.CENTER);
+        btnSymbolsToggle.setSingleLine(true);
+        btnSymbolsToggle.setPadding(dp(8), dp(4), dp(8), dp(4));
+        btnSymbolsToggle.setMinWidth(dp(44));
+        btnSymbolsToggle.setMinHeight(dp(34));
         btnSymbolsToggle.setContentDescription(getString(R.string.cd_symbols));
+        LinearLayout.LayoutParams symLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        symLp.setMargins(dp(3), 0, 0, 0);
+        btnSymbolsToggle.setLayoutParams(symLp);
         btnSymbolsToggle.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -923,20 +1191,7 @@ public class MyKeyboardService extends InputMethodService {
                     repeatHandler.removeCallbacks(symbolsLongPressRunnable);
                     animateKeyUp(v);
                     if (!symbolsLongPressTriggered) {
-                        commitPendingAvro();
-                        isEmojiPanel = false;
-                        isClipboardPanel = false;
-                        if (isNumpadPanel || isSymbolsPanel) {
-                            isNumpadPanel = false;
-                            isSymbolsPanel = false;
-                            isSymbolsPage2 = false;
-                        } else {
-                            isSymbolsPanel = true;
-                            isSymbolsPage2 = false;
-                        }
-                        updateToolbarState();
-                        rebuildKeyboardBody();
-                        refreshSuggestions();
+                        toggleSymbolsPanel();
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
@@ -947,12 +1202,6 @@ public class MyKeyboardService extends InputMethodService {
                     return false;
             }
         });
-
-        toolbarLayout.addView(chipEn);
-        toolbarLayout.addView(chipBangla);
-        toolbarLayout.addView(chipAvro);
-        toolbarLayout.addView(btnClipboardToggle);
-        toolbarLayout.addView(btnMicToggle);
         toolbarLayout.addView(btnSymbolsToggle);
 
         rootContainer.addView(toolbarLayout, new LinearLayout.LayoutParams(
@@ -970,24 +1219,131 @@ public class MyKeyboardService extends InputMethodService {
         updateToolbarState();
     }
 
-    private TextView createToolbarChip(String label, float weight, Runnable onClick) {
+    private void buildMicOptionsStrip() {
+        micOptionsStrip = new LinearLayout(this);
+        micOptionsStrip.setOrientation(LinearLayout.HORIZONTAL);
+        micOptionsStrip.setGravity(Gravity.CENTER_VERTICAL);
+        micOptionsStrip.setPadding(dp(8), dp(5), dp(8), dp(5));
+        micOptionsStrip.setVisibility(View.GONE);
+
+        tvVoiceLangOption = new TextView(this);
+        tvVoiceLangOption.setTag("mic_opt_voice_lang");
+        tvVoiceLangOption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvVoiceLangOption.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVoiceLangOption.setGravity(Gravity.CENTER);
+        tvVoiceLangOption.setMinHeight(dp(34));
+        tvVoiceLangOption.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tvVoiceLangOption.setOnClickListener(v -> {
+            performTapHaptic(v);
+            toggleVoiceLanguage();
+            refreshMicOptionsStrip();
+        });
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, dp(34), 1f);
+        l1.setMargins(0, 0, dp(4), 0);
+        micOptionsStrip.addView(tvVoiceLangOption, l1);
+
+        tvIncognitoOption = new TextView(this);
+        tvIncognitoOption.setTag("mic_opt_incognito");
+        tvIncognitoOption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tvIncognitoOption.setTypeface(Typeface.DEFAULT_BOLD);
+        tvIncognitoOption.setGravity(Gravity.CENTER);
+        tvIncognitoOption.setMinHeight(dp(34));
+        tvIncognitoOption.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tvIncognitoOption.setOnClickListener(v -> {
+            performTapHaptic(v);
+            incognitoEnabled = KeyboardPrefs.toggleIncognito(this);
+            Toast.makeText(this,
+                    incognitoEnabled ? R.string.incognito_on_toast : R.string.incognito_off_toast,
+                    Toast.LENGTH_SHORT).show();
+            refreshMicOptionsStrip();
+            updateToolbarState();
+        });
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, dp(34), 1f);
+        l2.setMargins(dp(4), 0, dp(4), 0);
+        micOptionsStrip.addView(tvIncognitoOption, l2);
+
+        TextView btnCloseStrip = new TextView(this);
+        btnCloseStrip.setText("✕");
+        btnCloseStrip.setTextColor(activeTheme.keyHintColor);
+        btnCloseStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btnCloseStrip.setGravity(Gravity.CENTER);
+        btnCloseStrip.setMinWidth(dp(34));
+        btnCloseStrip.setMinHeight(dp(34));
+        btnCloseStrip.setOnClickListener(v -> micOptionsStrip.setVisibility(View.GONE));
+        micOptionsStrip.addView(btnCloseStrip, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+        rootContainer.addView(micOptionsStrip, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+    }
+
+    private void toggleMicOptionsStrip() {
+        if (micOptionsStrip == null) {
+            return;
+        }
+        if (micOptionsStrip.getVisibility() == View.VISIBLE) {
+            micOptionsStrip.setVisibility(View.GONE);
+        } else {
+            refreshMicOptionsStrip();
+            micOptionsStrip.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void refreshMicOptionsStrip() {
+        if (tvVoiceLangOption == null || tvIncognitoOption == null) {
+            return;
+        }
+        boolean isBn = KeyboardPrefs.isBanglaVoiceLanguage(KeyboardPrefs.getVoiceLanguage(this));
+        tvVoiceLangOption.setText(isBn ? R.string.voice_menu_lang_bn : R.string.voice_menu_lang_en);
+        tvVoiceLangOption.setTextColor(activeTheme.keyTextColor);
+        tvVoiceLangOption.setBackground(createKeyDrawable(
+                activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, dp(10)));
+
+        tvIncognitoOption.setText(incognitoEnabled ? R.string.incognito_menu_on : R.string.incognito_menu_off);
+        tvIncognitoOption.setTextColor(incognitoEnabled ? activeTheme.accentTextColor : activeTheme.keyTextColor);
+        tvIncognitoOption.setBackground(createKeyDrawable(
+                incognitoEnabled ? activeTheme.accentColor : activeTheme.keyNormalColor,
+                incognitoEnabled ? activeTheme.accentPressedColor : activeTheme.keyNormalPressedColor,
+                dp(10)));
+    }
+
+    private TextView createModeChip(String label, Runnable onClick) {
         TextView chip = new TextView(this);
         chip.setText(label);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         chip.setTypeface(Typeface.DEFAULT_BOLD);
         chip.setGravity(Gravity.CENTER);
         chip.setSingleLine(true);
-        chip.setMinHeight(dp(36));
-        chip.setPadding(dp(4), dp(5), dp(4), dp(5));
+        chip.setMinHeight(dp(32));
+        chip.setPadding(dp(11), dp(4), dp(11), dp(4));
         chip.setContentDescription(getString(R.string.cd_mode_switch) + " " + label);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), weight);
-        lp.setMargins(dp(3), 0, dp(3), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        lp.setMargins(0, 0, dp(4), 0);
         chip.setLayoutParams(lp);
         chip.setOnClickListener(v -> {
             performTapHaptic(v);
             onClick.run();
         });
         return chip;
+    }
+
+    private FrameLayout createToolbarIconButton(int drawableRes, String contentDesc) {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setContentDescription(contentDesc);
+        frame.setClickable(true);
+        frame.setFocusable(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(34));
+        lp.setMargins(dp(2), 0, dp(2), 0);
+        frame.setLayoutParams(lp);
+
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(drawableRes);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER);
+        frame.addView(iv, iconLp);
+        return frame;
     }
 
     private void buildSuggestionBar() {
@@ -1004,7 +1360,7 @@ public class MyKeyboardService extends InputMethodService {
             tv.setGravity(Gravity.CENTER);
             tv.setSingleLine(true);
             tv.setEllipsize(TextUtils.TruncateAt.END);
-            tv.setMinHeight(dp(38));
+            tv.setMinHeight(dp(42));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, i == 1 ? 15 : 14);
             tv.setTypeface(i == 1 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             tv.setTextColor(i == 1 ? activeTheme.accentColor : activeTheme.keyTextColor);
@@ -1016,7 +1372,7 @@ public class MyKeyboardService extends InputMethodService {
             tv.setContentDescription(getString(R.string.cd_suggestion));
             tv.setOnClickListener(v -> onSuggestionClicked(slotIndex, v));
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1f);
             lp.setMargins(dp(2), 0, dp(2), 0);
             suggestionBar.addView(tv, lp);
             suggestionViews[i] = tv;
@@ -1029,9 +1385,10 @@ public class MyKeyboardService extends InputMethodService {
             }
         }
 
+        // Exact 46dp suggestion row height
         rootContainer.addView(suggestionBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                dp(46)
         ));
 
         suggestionDivider = new View(this);
@@ -1078,7 +1435,7 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void refreshSuggestions() {
-        if (isPasswordField) {
+        if (!suggestionsEnabled || isPasswordField) {
             for (int i = 0; i < 3; i++) {
                 currentSuggestions[i] = "";
                 if (suggestionViews[i] != null) {
@@ -1110,13 +1467,22 @@ public class MyKeyboardService extends InputMethodService {
 
         List<KeyboardPrefs.LearnedWord> learnedWords = KeyboardPrefs.getLearnedWords(this);
         String[] next = SuggestionEngine.getSuggestions(currentMode, currentWord, previousWord, learnedWords);
+        boolean changed = false;
         for (int i = 0; i < 3; i++) {
             String text = (next != null && i < next.length && next[i] != null) ? next[i] : "";
+            if (!text.equals(currentSuggestions[i])) {
+                changed = true;
+            }
             currentSuggestions[i] = text;
             if (suggestionViews[i] != null) {
                 suggestionViews[i].setText(text);
                 suggestionViews[i].setEnabled(!text.isEmpty());
             }
+        }
+        if (changed && suggestionBar != null && suggestionBar.getVisibility() == View.VISIBLE) {
+            suggestionBar.animate().cancel();
+            suggestionBar.setAlpha(0.7f);
+            suggestionBar.animate().alpha(1f).setDuration(SUGGESTION_FADE_MS).start();
         }
     }
 
@@ -1157,21 +1523,46 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void updateToolbarState() {
-        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel;
-        styleToolbarChip(chipEn, currentMode == Mode.EN && !anyOverlay, true);
-        styleToolbarChip(chipBangla, currentMode == Mode.BANGLA && !anyOverlay, true);
-        styleToolbarChip(chipAvro, currentMode == Mode.AVRO && !anyOverlay, true);
-        styleToolbarChip(btnClipboardToggle, isClipboardPanel, false);
-        styleToolbarChip(btnMicToggle, false, false);
+        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel || isTextEditPanel;
+        styleModeChip(chipEn, currentMode == Mode.EN && !anyOverlay);
+        styleModeChip(chipBangla, currentMode == Mode.BANGLA && !anyOverlay);
+        styleModeChip(chipAvro, currentMode == Mode.AVRO && !anyOverlay);
+
+        int iconTint = activeTheme.isLight ? Color.parseColor("#FF0F172A") : Color.WHITE;
+        if (ivClipboardIcon != null) {
+            ivClipboardIcon.setColorFilter((isClipboardPanel || isTextEditPanel) ? activeTheme.accentColor : iconTint,
+                    PorterDuff.Mode.SRC_IN);
+        }
+        if (ivMicIcon != null) {
+            ivMicIcon.setColorFilter(incognitoEnabled ? activeTheme.accentColor : iconTint,
+                    PorterDuff.Mode.SRC_IN);
+        }
+        if (ivIncognitoBadge != null) {
+            ivIncognitoBadge.setColorFilter(activeTheme.accentColor, PorterDuff.Mode.SRC_IN);
+            ivIncognitoBadge.setVisibility(incognitoEnabled ? View.VISIBLE : View.GONE);
+        }
+        if (btnClipboardToggle != null) {
+            btnClipboardToggle.setBackground(createKeyDrawable(
+                    (isClipboardPanel || isTextEditPanel) ? KeyboardTheme.applyOpacity(activeTheme.accentColor, 24) : Color.TRANSPARENT,
+                    activeTheme.keySpecialPressedColor, dp(10)));
+        }
+        if (btnMicToggle != null) {
+            btnMicToggle.setBackground(createKeyDrawable(
+                    Color.TRANSPARENT, activeTheme.keySpecialPressedColor, dp(10)));
+        }
 
         boolean symOrNumpad = isSymbolsPanel || isNumpadPanel;
         if (btnSymbolsToggle != null) {
             btnSymbolsToggle.setText(symOrNumpad ? "ABC" : "?123");
-            styleToolbarChip(btnSymbolsToggle, symOrNumpad, false);
+            btnSymbolsToggle.setTextColor(symOrNumpad ? activeTheme.accentTextColor : activeTheme.keyTextColor);
+            btnSymbolsToggle.setBackground(createKeyDrawable(
+                    symOrNumpad ? activeTheme.accentColor : activeTheme.keySpecialColor,
+                    symOrNumpad ? activeTheme.accentPressedColor : activeTheme.keySpecialPressedColor,
+                    dp(14)));
         }
 
-        boolean showSuggestions = !isPasswordField && !isEmojiPanel && !isClipboardPanel
-                && !isNumpadPanel;
+        boolean showSuggestions = suggestionsEnabled && !isPasswordField && !isEmojiPanel
+                && !isClipboardPanel && !isTextEditPanel && !isNumpadPanel;
         if (suggestionBar != null) {
             suggestionBar.setVisibility(showSuggestions ? View.VISIBLE : View.GONE);
         }
@@ -1180,33 +1571,90 @@ public class MyKeyboardService extends InputMethodService {
         }
     }
 
-    private void styleToolbarChip(TextView chip, boolean active, boolean pill) {
+    private void styleModeChip(TextView chip, boolean active) {
         if (chip == null) {
             return;
         }
-        int radius = dp(pill ? Math.min(20, Math.max(cornerRadiusDp, 10)) : Math.min(16, cornerRadiusDp));
+        int radius = dp(16);
         if (active) {
             chip.setBackground(createKeyDrawable(activeTheme.accentColor, activeTheme.accentPressedColor, radius));
-            chip.setTextColor(activeTheme.accentTextColor);
+            chip.setTextColor(Color.WHITE);
         } else {
-            chip.setBackground(createKeyDrawable(
-                    pill ? activeTheme.chipInactiveColor : activeTheme.keySpecialColor,
-                    pill ? activeTheme.keyNormalPressedColor : activeTheme.keySpecialPressedColor,
-                    radius
-            ));
-            chip.setTextColor(pill ? activeTheme.keyHintColor : activeTheme.keyTextColor);
+            chip.setBackground(createKeyDrawable(Color.TRANSPARENT, activeTheme.keySpecialPressedColor, radius));
+            chip.setTextColor(activeTheme.keyHintColor);
         }
+    }
+
+    private void toggleSymbolsPanel() {
+        commitPendingAvro();
+        isEmojiPanel = false;
+        isClipboardPanel = false;
+        isTextEditPanel = false;
+        if (isNumpadPanel || isSymbolsPanel) {
+            isNumpadPanel = false;
+            isSymbolsPanel = false;
+            isSymbolsPage2 = false;
+        } else {
+            isSymbolsPanel = true;
+            isSymbolsPage2 = false;
+        }
+        updateToolbarState();
+        rebuildKeyboardBody();
+        refreshSuggestions();
     }
 
     private void openNumpadPanel() {
         commitPendingAvro();
         isEmojiPanel = false;
         isClipboardPanel = false;
+        isTextEditPanel = false;
         isSymbolsPanel = false;
         isSymbolsPage2 = false;
         isNumpadPanel = true;
         updateToolbarState();
         rebuildKeyboardBody();
+    }
+
+    private void openTextEditPanel() {
+        commitPendingAvro();
+        isEmojiPanel = false;
+        isClipboardPanel = false;
+        isSymbolsPanel = false;
+        isNumpadPanel = false;
+        isTextEditPanel = !isTextEditPanel;
+        updateToolbarState();
+        rebuildKeyboardBody();
+        refreshSuggestions();
+    }
+
+    private void performTextEditAction(TextEditPanelView.Action action) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) {
+            return;
+        }
+        switch (action) {
+            case SELECT_ALL:
+                ic.performContextMenuAction(android.R.id.selectAll);
+                break;
+            case COPY:
+                ic.performContextMenuAction(android.R.id.copy);
+                Toast.makeText(this, R.string.clipboard_copied_toast, Toast.LENGTH_SHORT).show();
+                break;
+            case CUT:
+                ic.performContextMenuAction(android.R.id.cut);
+                break;
+            case PASTE:
+                ic.performContextMenuAction(android.R.id.paste);
+                break;
+            case UNDO:
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    ic.performContextMenuAction(android.R.id.undo);
+                } else {
+                    ic.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0, KeyEvent.META_CTRL_ON));
+                    ic.sendKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_Z, 0, KeyEvent.META_CTRL_ON));
+                }
+                break;
+        }
     }
 
     private void switchToMode(Mode newMode) {
@@ -1218,14 +1666,19 @@ public class MyKeyboardService extends InputMethodService {
         isSymbolsPage2 = false;
         isEmojiPanel = false;
         isClipboardPanel = false;
-        // If numpad is open, stay in numpad and update its digits immediately.
+        isTextEditPanel = false;
         updateAutoCapitalization(false);
         updateToolbarState();
         rebuildKeyboardBody();
+        if (keysContainer != null) {
+            keysContainer.animate().cancel();
+            keysContainer.setAlpha(0.55f);
+            keysContainer.animate().alpha(1f).setDuration(MODE_FADE_MS).start();
+        }
         refreshSuggestions();
     }
 
-    // ---- Voice Typing (trampoline Activity -> RecognizerIntent.ACTION_RECOGNIZE_SPEECH) ----
+    // ---- Voice Typing ----
 
     static void deliverVoiceResultIfActive() {
         WeakReference<MyKeyboardService> ref = activeServiceRef;
@@ -1272,20 +1725,34 @@ public class MyKeyboardService extends InputMethodService {
         ).show();
     }
 
+    // ---- Body builder ----
+
     private void rebuildKeyboardBody() {
         if (keysContainer == null || emojiPanelView == null
-                || clipboardPanelView == null || numpadPanelView == null) {
+                || clipboardPanelView == null || numpadPanelView == null || textEditPanelView == null) {
             return;
         }
 
         cancelPendingKeyLongPress();
         numpadPanelView.cancelPendingLongPress();
         dismissKeyPopup();
+        dismissStripPopup();
+
+        if (isTextEditPanel) {
+            keysContainer.setVisibility(View.GONE);
+            emojiPanelView.setVisibility(View.GONE);
+            clipboardPanelView.setVisibility(View.GONE);
+            numpadPanelView.setVisibility(View.GONE);
+            textEditPanelView.setVisibility(View.VISIBLE);
+            applyPanelHeights();
+            return;
+        }
 
         if (isClipboardPanel) {
             keysContainer.setVisibility(View.GONE);
             emojiPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.GONE);
+            textEditPanelView.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.VISIBLE);
             applyPanelHeights();
             clipboardPanelView.refresh();
@@ -1296,6 +1763,7 @@ public class MyKeyboardService extends InputMethodService {
             keysContainer.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.GONE);
+            textEditPanelView.setVisibility(View.GONE);
             emojiPanelView.setVisibility(View.VISIBLE);
             applyPanelHeights();
             emojiPanelView.openAndRefresh();
@@ -1306,6 +1774,7 @@ public class MyKeyboardService extends InputMethodService {
             keysContainer.setVisibility(View.GONE);
             emojiPanelView.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.GONE);
+            textEditPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.VISIBLE);
             numpadPanelView.updateModeAndScale(currentMode, heightPercent, keySizePercent);
             return;
@@ -1313,11 +1782,14 @@ public class MyKeyboardService extends InputMethodService {
 
         emojiPanelView.setVisibility(View.GONE);
         clipboardPanelView.setVisibility(View.GONE);
+        textEditPanelView.setVisibility(View.GONE);
         numpadPanelView.setVisibility(View.GONE);
         keysContainer.setVisibility(View.VISIBLE);
         keysContainer.removeAllViews();
         activeLetterSlots.clear();
         activeShiftBtn = null;
+        activeShiftText = null;
+        activeShiftIcon = null;
 
         if (isSymbolsPanel) {
             buildSymbolsLayout();
@@ -1338,16 +1810,16 @@ public class MyKeyboardService extends InputMethodService {
 
     private void buildQwertyLayout(boolean isAvro) {
         if (showNumberRow) {
-            keysContainer.addView(createDigitsRowForMode(42, 16, true));
+            keysContainer.addView(createDigitsRowForMode(40, Math.max(15, fontSizeSp - 4), true));
         }
         keysContainer.addView(createHintedLetterRow(
                 KeyboardLayouts.EN_ROW_1_LOWER,
                 KeyboardLayouts.EN_ROW_1_UPPER,
                 KeyboardLayouts.getDigitsRowForMode(currentMode),
-                46, 18, isAvro
+                48, fontSizeSp, isAvro
         ));
         keysContainer.addView(createPaddingCharRow(
-                KeyboardLayouts.EN_ROW_2_LOWER, KeyboardLayouts.EN_ROW_2_UPPER, 46, 18, isAvro
+                KeyboardLayouts.EN_ROW_2_LOWER, KeyboardLayouts.EN_ROW_2_UPPER, 48, fontSizeSp, isAvro
         ));
         keysContainer.addView(createShiftRow(
                 KeyboardLayouts.EN_ROW_3_LOWER, KeyboardLayouts.EN_ROW_3_UPPER, isAvro
@@ -1357,16 +1829,16 @@ public class MyKeyboardService extends InputMethodService {
 
     private void buildBanglaFixedLayout() {
         if (!isShifted) {
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_KAR_ROW, null, 42, 16, false, true));
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_1, null, 46, 17, false, false));
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_2, null, 46, 17, false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_KAR_ROW, null, 40, Math.max(15, fontSizeSp - 3), false, true));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_1, null, 48, Math.max(16, fontSizeSp - 2), false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_2, null, 48, Math.max(16, fontSizeSp - 2), false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.BN_P1_ROW_3, null, false));
         } else {
             if (showNumberRow) {
-                keysContainer.addView(createBanglaDigitsRow(42, 16));
+                keysContainer.addView(createBanglaDigitsRow(40, Math.max(15, fontSizeSp - 4)));
             }
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_1, null, 46, 17, false, false));
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_2, null, 46, 17, false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_1, null, 48, Math.max(16, fontSizeSp - 2), false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P2_ROW_2, null, 48, Math.max(16, fontSizeSp - 2), false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.BN_P2_ROW_3, null, false));
         }
         keysContainer.addView(createBottomCommonRow());
@@ -1374,17 +1846,25 @@ public class MyKeyboardService extends InputMethodService {
 
     private void buildSymbolsLayout() {
         if (!isSymbolsPage2) {
-            keysContainer.addView(createDigitsRowForMode(42, 16, true));
-            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_1, null, 46, 17, false, false));
-            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_2, null, 46, 17, false, false));
+            keysContainer.addView(createDigitsRowForMode(40, Math.max(15, fontSizeSp - 4), true));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_1, null, 48, Math.max(16, fontSizeSp - 2), false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM_ROW_2, null, 48, Math.max(16, fontSizeSp - 2), false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.SYM_ROW_3, null, false));
         } else {
-            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_0, null, 42, 16, false, true));
-            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_1, null, 46, 15, false, false));
-            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_2, null, 46, 16, false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_0, null, 40, Math.max(15, fontSizeSp - 4), false, true));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_1, null, 48, Math.max(14, fontSizeSp - 4), false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.SYM2_ROW_2, null, 48, Math.max(15, fontSizeSp - 3), false, false));
             keysContainer.addView(createShiftRow(KeyboardLayouts.SYM2_ROW_3, null, false));
         }
         keysContainer.addView(createBottomCommonRow());
+    }
+
+    private int hGapPx() {
+        return Math.max(1, dp(keyGapDp) / 2);
+    }
+
+    private int vGapPx() {
+        return Math.max(dp(2), dp(keyGapDp) / 2 + 1);
     }
 
     private LinearLayout createDigitsRowForMode(int baseHeightDp, int baseTextSp, boolean compactTone) {
@@ -1398,25 +1878,23 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
         int bgColor = compactTone ? activeTheme.keySpecialColor : activeTheme.keyNormalColor;
         int pressedColor = compactTone ? activeTheme.keySpecialPressedColor : activeTheme.keyNormalPressedColor;
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
-        float hintSp = Math.max(7.5f, scaledTextSp(8));
 
         for (int i = 0; i < digits.length; i++) {
             final String primary = digits[i];
             final String alt = hints[i];
-            View keyView = createHintedKeyView(
-                    primary, alt, hPx, textSp, hintSp, bgColor, pressedColor,
+            row.addView(createHintedKeyView(
+                    primary, alt, hPx, textSp, 8.5f, bgColor, pressedColor,
                     () -> commitDigitText(primary),
                     () -> commitDigitText(alt),
                     null, null, false
-            );
-            row.addView(keyView);
+            ));
         }
         return row;
     }
@@ -1429,19 +1907,18 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
-        float hintSp = Math.max(7.5f, scaledTextSp(8));
 
         for (String key : KeyboardLayouts.BN_DIGITS_ROW) {
             if (KeyboardLayouts.isDigitKey(key)) {
                 final String primary = key;
                 final String alt = KeyboardLayouts.getOppositeDigit(key);
                 row.addView(createHintedKeyView(
-                        primary, alt, hPx, textSp, hintSp, activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor,
+                        primary, alt, hPx, textSp, 8.5f, activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor,
                         () -> commitDigitText(primary),
                         () -> commitDigitText(alt),
                         null, null, false
@@ -1450,7 +1927,7 @@ public class MyKeyboardService extends InputMethodService {
                 TextView btn = createKeyButtonPx(key, hPx, textSp,
                         activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-                lp.setMargins(dp(2), 0, dp(2), 0);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
                 btn.setLayoutParams(lp);
                 attachSmoothPunctuationTouch(btn, key);
                 row.addView(btn);
@@ -1468,12 +1945,11 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
-        float hintSp = Math.max(7.5f, scaledTextSp(8));
         boolean upper = isShifted || isCapsLocked;
 
         for (int i = 0; i < lowerKeys.length; i++) {
@@ -1482,13 +1958,13 @@ public class MyKeyboardService extends InputMethodService {
             final String display = upper ? upperStr : lower;
             final String digitHint = (digitHints != null && i < digitHints.length) ? digitHints[i] : null;
 
-            View keyView = createHintedKeyView(
-                    display, digitHint, hPx, textSp, hintSp, activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor,
+            row.addView(createHintedKeyView(
+                    display, digitHint, hPx, textSp, 9f,
+                    activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor,
                     null,
                     digitHint != null ? () -> commitDigitText(digitHint) : null,
                     lower, upperStr, isAvro
-            );
-            row.addView(keyView);
+            ));
         }
         return row;
     }
@@ -1499,18 +1975,19 @@ public class MyKeyboardService extends InputMethodService {
                                      String slotLower, String slotUpper, boolean isAvroLetter) {
         FrameLayout container = new FrameLayout(this);
         container.setBackground(createKeyDrawable(bgColor, pressedColor, dp(cornerRadiusDp)));
+        container.setElevation(dp(1));
         container.setClickable(true);
         container.setFocusable(true);
         container.setContentDescription(primaryLabel + (hintLabel != null ? ", " + hintLabel : ""));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-        lp.setMargins(dp(2), 0, dp(2), 0);
+        lp.setMargins(hGapPx(), 0, hGapPx(), 0);
         container.setLayoutParams(lp);
 
         TextView tvPrimary = new TextView(this);
         tvPrimary.setText(primaryLabel);
         tvPrimary.setTextColor(activeTheme.keyTextColor);
         tvPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
-        tvPrimary.setTypeface(Typeface.DEFAULT_BOLD);
+        tvPrimary.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         tvPrimary.setGravity(Gravity.CENTER);
         tvPrimary.setSingleLine(true);
         container.addView(tvPrimary, new FrameLayout.LayoutParams(
@@ -1525,10 +2002,10 @@ public class MyKeyboardService extends InputMethodService {
         if (hintLabel != null && !hintLabel.isEmpty()) {
             TextView tvHint = new TextView(this);
             tvHint.setText(hintLabel);
-            tvHint.setTextColor(activeTheme.keyHintColor);
+            // 35% opacity corner symbol
+            tvHint.setTextColor(KeyboardTheme.applyOpacity(activeTheme.keyTextColor, 35));
             tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, hintSp);
-            tvHint.setTypeface(Typeface.DEFAULT_BOLD);
-            tvHint.setPadding(0, dp(2), dp(3), 0);
+            tvHint.setPadding(0, dp(2), dp(4), 0);
             FrameLayout.LayoutParams hintLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1599,7 +2076,7 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
         int bgColor = compactTone ? activeTheme.keySpecialColor : activeTheme.keyNormalColor;
@@ -1615,7 +2092,7 @@ public class MyKeyboardService extends InputMethodService {
 
             TextView keyBtn = createKeyButtonPx(display, hPx, textSp, bgColor, pressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(dp(2), 0, dp(2), 0);
+            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
             keyBtn.setLayoutParams(lp);
 
             if (upperKeys != null) {
@@ -1636,10 +2113,10 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.45f));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.50f));
 
         int hPx = scaledHeightPx(baseHeightDp);
         float textSp = scaledTextSp(baseTextSp);
@@ -1653,7 +2130,7 @@ public class MyKeyboardService extends InputMethodService {
             TextView keyBtn = createKeyButtonPx(display, hPx, textSp,
                     activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(dp(2), 0, dp(2), 0);
+            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
             keyBtn.setLayoutParams(lp);
 
             if (upperKeys != null) {
@@ -1663,7 +2140,7 @@ public class MyKeyboardService extends InputMethodService {
             row.addView(keyBtn);
         }
 
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.45f));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.50f));
         return row;
     }
 
@@ -1675,23 +2152,36 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(2), 0, dp(2));
+        rowLp.setMargins(0, vGapPx(), 0, vGapPx());
         row.setLayoutParams(rowLp);
 
-        int hPx = scaledHeightPx(46);
-        float shiftSp = scaledTextSp((isSymbolsPanel || currentMode == Mode.BANGLA) ? 13 : 18);
-        float sideWeight = (isSymbolsPanel && isSymbolsPage2) ? 1.25f : 1.45f;
+        int hPx = scaledHeightPx(48);
+        float sideWeight = (isSymbolsPanel && isSymbolsPage2) ? 1.25f : 1.55f;
 
-        TextView shiftBtn = createKeyButtonPx(
-                resolveShiftLabel(), hPx, shiftSp,
-                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor
-        );
+        // Wider Shift key with crisp white outline vector icon (EN/Avro) or label (Bangla/Symbols)
+        FrameLayout shiftBtn = new FrameLayout(this);
+        shiftBtn.setClickable(true);
+        shiftBtn.setFocusable(true);
+        shiftBtn.setElevation(dp(1));
         shiftBtn.setContentDescription(isSymbolsPanel
                 ? (isSymbolsPage2 ? "?123" : "=\\<")
                 : getString(R.string.cd_shift));
         LinearLayout.LayoutParams shiftLp = new LinearLayout.LayoutParams(0, hPx, sideWeight);
-        shiftLp.setMargins(dp(2), 0, dp(3), 0);
+        shiftLp.setMargins(hGapPx(), 0, hGapPx() + dp(1), 0);
         shiftBtn.setLayoutParams(shiftLp);
+
+        activeShiftIcon = new ImageView(this);
+        activeShiftIcon.setImageResource(R.drawable.ic_outline_shift);
+        activeShiftIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        shiftBtn.addView(activeShiftIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+
+        activeShiftText = new TextView(this);
+        activeShiftText.setGravity(Gravity.CENTER);
+        activeShiftText.setTypeface(Typeface.DEFAULT_BOLD);
+        activeShiftText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        shiftBtn.addView(activeShiftText, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         activeShiftBtn = shiftBtn;
         updateShiftButtonVisualsInPlace();
 
@@ -1714,7 +2204,7 @@ public class MyKeyboardService extends InputMethodService {
         });
         row.addView(shiftBtn);
 
-        float keySp = scaledTextSp((isSymbolsPanel && isSymbolsPage2) ? 15 : 17);
+        float keySp = scaledTextSp((isSymbolsPanel && isSymbolsPage2) ? Math.max(14, fontSizeSp - 4) : fontSizeSp);
         boolean upper = isShifted || isCapsLocked;
         for (int i = 0; i < lowerKeys.length; i++) {
             String lower = lowerKeys[i];
@@ -1724,7 +2214,7 @@ public class MyKeyboardService extends InputMethodService {
             TextView keyBtn = createKeyButtonPx(display, hPx, keySp,
                     activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(dp(2), 0, dp(2), 0);
+            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
             keyBtn.setLayoutParams(lp);
 
             if (upperKeys != null) {
@@ -1734,11 +2224,20 @@ public class MyKeyboardService extends InputMethodService {
             row.addView(keyBtn);
         }
 
-        TextView backspaceBtn = createKeyButtonPx("⌫", hPx, scaledTextSp(18),
-                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
+        // Wider Backspace key with crisp white outline vector icon
+        FrameLayout backspaceBtn = new FrameLayout(this);
+        backspaceBtn.setClickable(true);
+        backspaceBtn.setFocusable(true);
+        backspaceBtn.setElevation(dp(1));
+        backspaceBtn.setBackground(createKeyDrawable(
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, dp(cornerRadiusDp)));
         backspaceBtn.setContentDescription(getString(R.string.cd_backspace));
+        ImageView backIcon = new ImageView(this);
+        backIcon.setImageResource(R.drawable.ic_outline_backspace);
+        backIcon.setColorFilter(activeTheme.keyTextColor, PorterDuff.Mode.SRC_IN);
+        backspaceBtn.addView(backIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(0, hPx, sideWeight);
-        backLp.setMargins(dp(3), 0, dp(2), 0);
+        backLp.setMargins(hGapPx() + dp(1), 0, hGapPx(), 0);
         backspaceBtn.setLayoutParams(backLp);
         attachBackspaceTouchListener(backspaceBtn);
         row.addView(backspaceBtn);
@@ -1747,7 +2246,8 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     /**
-     * Exact bottom row in all modes: [।] [😊] [,] [Space] [.] [?] [!] [Enter]
+     * Ridmik-style bottom row: [?123] [emoji outline] [,] [◀ SPACE ▶] [.] [⏎]
+     * Weights: left = 1.15 + 0.95 + 0.80 = 2.90 | space = 4.00 (40.8%, exact center!) | right = 1.00 + 1.90 = 2.90
      */
     private LinearLayout createBottomCommonRow() {
         LinearLayout row = new LinearLayout(this);
@@ -1757,64 +2257,74 @@ public class MyKeyboardService extends InputMethodService {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rowLp.setMargins(0, dp(3), 0, dp(2));
+        rowLp.setMargins(0, vGapPx() + dp(1), 0, dp(2));
         row.setLayoutParams(rowLp);
 
         int hPx = scaledHeightPx(48);
 
-        // 1. Bengali danda "।" button replacing bottom-left mode switch in ALL modes
-        TextView dandaBtn = createKeyButtonPx("।", hPx, scaledTextSp(19),
+        // 1. ?123 / ABC toggle
+        String symLabel = (isSymbolsPanel || isNumpadPanel) ? "ABC" : "?123";
+        TextView symBtn = createKeyButtonPx(symLabel, hPx, scaledTextSp(13),
                 activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
-        dandaBtn.setContentDescription(getString(R.string.cd_danda));
-        LinearLayout.LayoutParams dandaLp = new LinearLayout.LayoutParams(0, hPx, 1.0f);
-        dandaLp.setMargins(dp(2), 0, dp(2), 0);
-        dandaBtn.setLayoutParams(dandaLp);
-        attachSmoothPunctuationTouch(dandaBtn, "।");
-        row.addView(dandaBtn);
+        symBtn.setTag("bottom_symbols_button");
+        symBtn.setContentDescription(getString(R.string.cd_symbols));
+        LinearLayout.LayoutParams symLp = new LinearLayout.LayoutParams(0, hPx, 1.15f);
+        symLp.setMargins(hGapPx(), 0, hGapPx(), 0);
+        symBtn.setLayoutParams(symLp);
+        attachActionKeyTouch(symBtn, this::toggleSymbolsPanel);
+        row.addView(symBtn);
 
-        // 2. Emoji panel button
-        TextView emojiBtn = createKeyButtonPx("😊", hPx, scaledTextSp(17),
-                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
+        // 2. Emoji outline vector icon
+        FrameLayout emojiBtn = new FrameLayout(this);
+        emojiBtn.setTag("bottom_emoji_button");
+        emojiBtn.setClickable(true);
+        emojiBtn.setFocusable(true);
+        emojiBtn.setElevation(dp(1));
+        emojiBtn.setBackground(createKeyDrawable(
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, dp(cornerRadiusDp)));
         emojiBtn.setContentDescription(getString(R.string.cd_emoji));
-        LinearLayout.LayoutParams emojiLp = new LinearLayout.LayoutParams(0, hPx, 1.0f);
-        emojiLp.setMargins(dp(2), 0, dp(2), 0);
+        ImageView emojiIcon = new ImageView(this);
+        emojiIcon.setImageResource(R.drawable.ic_outline_emoji);
+        emojiIcon.setColorFilter(activeTheme.keyTextColor, PorterDuff.Mode.SRC_IN);
+        emojiBtn.addView(emojiIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        LinearLayout.LayoutParams emojiLp = new LinearLayout.LayoutParams(0, hPx, 0.95f);
+        emojiLp.setMargins(hGapPx(), 0, hGapPx(), 0);
         emojiBtn.setLayoutParams(emojiLp);
         attachActionKeyTouch(emojiBtn, () -> {
             commitPendingAvro();
             isSymbolsPanel = false;
             isClipboardPanel = false;
+            isTextEditPanel = false;
             isEmojiPanel = true;
             updateToolbarState();
             rebuildKeyboardBody();
         });
         row.addView(emojiBtn);
 
-        // 3. Comma key with small gear hint corner; long press 500ms opens Settings
-        row.addView(createCommaSettingsKey(hPx, 0.95f));
+        // 3. Comma key (long-press opens Settings)
+        row.addView(createCommaSettingsKey(hPx, 0.80f));
 
-        // 4. Space bar (double-tap = ". ", swipe left/right = move cursor)
-        final String spaceLabel = getSpacebarLabel();
-        TextView spaceBtn = createKeyButtonPx(spaceLabel, hPx, scaledTextSp(13),
-                activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyHintColor);
-        spaceBtn.setContentDescription(getString(R.string.cd_space));
-        LinearLayout.LayoutParams spaceLp = new LinearLayout.LayoutParams(0, hPx, 3.35f);
-        spaceLp.setMargins(dp(2), 0, dp(2), 0);
-        spaceBtn.setLayoutParams(spaceLp);
-        attachSpacebarTouchListener(spaceBtn, spaceLabel);
-        row.addView(spaceBtn);
+        // 4. Center Spacebar: [◀  label  ▶] (40.8% width, exact center!)
+        row.addView(createRidmikSpacebar(hPx, 4.00f));
 
-        // 5, 6, 7. Period, Question, Exclamation
-        row.addView(createPunctuationKey(".", hPx, 0.85f));
-        row.addView(createPunctuationKey("?", hPx, 0.85f));
-        row.addView(createPunctuationKey("!", hPx, 0.85f));
+        // 5. Period key (long-press shows popup strip । ? ! : ;)
+        row.addView(createPeriodPopupKey(hPx, 1.00f));
 
-        // 8. Enter key (long press toggles One-Hand Mode quickly)
-        TextView enterBtn = createKeyButtonPx("↵", hPx, scaledTextSp(19),
-                activeTheme.accentColor, activeTheme.accentPressedColor, activeTheme.accentTextColor);
+        // 6. Enter key with teal gradient #14B8A6 -> #2DD4BF and white outline icon
+        FrameLayout enterBtn = new FrameLayout(this);
         enterBtn.setTag("enter_key_button");
+        enterBtn.setClickable(true);
+        enterBtn.setFocusable(true);
+        enterBtn.setElevation(dp(2));
+        enterBtn.setBackground(KeyboardTheme.createEnterGradientDrawable(
+                activeTheme, dp(cornerRadiusDp), resolvedKeyOpacity()));
         enterBtn.setContentDescription(getString(R.string.cd_enter));
-        LinearLayout.LayoutParams enterLp = new LinearLayout.LayoutParams(0, hPx, 1.45f);
-        enterLp.setMargins(dp(2), 0, dp(2), 0);
+        ImageView enterIcon = new ImageView(this);
+        enterIcon.setImageResource(R.drawable.ic_outline_enter);
+        enterIcon.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
+        enterBtn.addView(enterIcon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        LinearLayout.LayoutParams enterLp = new LinearLayout.LayoutParams(0, hPx, 1.90f);
+        enterLp.setMargins(hGapPx(), 0, hGapPx(), 0);
         enterBtn.setLayoutParams(enterLp);
         enterBtn.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
@@ -1845,21 +2355,207 @@ public class MyKeyboardService extends InputMethodService {
         return row;
     }
 
+    private View createRidmikSpacebar(int hPx, float weight) {
+        FrameLayout container = new FrameLayout(this);
+        container.setTag("spacebar_key");
+        container.setClickable(true);
+        container.setFocusable(true);
+        container.setElevation(dp(1));
+        container.setBackground(createKeyDrawable(
+                activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, dp(cornerRadiusDp)));
+        container.setContentDescription(getString(R.string.cd_space));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, weight);
+        lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+        container.setLayoutParams(lp);
+
+        TextView leftArrow = new TextView(this);
+        leftArrow.setText("◀");
+        leftArrow.setTextColor(KeyboardTheme.applyOpacity(activeTheme.keyTextColor, 40));
+        leftArrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        leftArrow.setPadding(dp(10), 0, 0, 0);
+        container.addView(leftArrow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.START | Gravity.CENTER_VERTICAL));
+
+        final String defaultLabel = getSpacebarLabelForMode(currentMode);
+        TextView centerLabel = new TextView(this);
+        centerLabel.setTag("spacebar_label");
+        centerLabel.setText(defaultLabel);
+        centerLabel.setTextColor(KeyboardTheme.applyOpacity(activeTheme.keyTextColor, 65));
+        centerLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        centerLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        centerLabel.setGravity(Gravity.CENTER);
+        container.addView(centerLabel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView rightArrow = new TextView(this);
+        rightArrow.setText("▶");
+        rightArrow.setTextColor(KeyboardTheme.applyOpacity(activeTheme.keyTextColor, 40));
+        rightArrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        rightArrow.setPadding(0, 0, dp(10), 0);
+        container.addView(rightArrow, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.CENTER_VERTICAL));
+
+        final float[] downX = new float[1];
+        final float[] lastStepX = new float[1];
+        final boolean[] cursorDragMode = new boolean[1];
+        final boolean[] modeSwiped = new boolean[1];
+        final float swipeSwitchPx = dp(26);
+        final float cursorStepPx = dp(14);
+
+        container.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    downX[0] = event.getX();
+                    lastStepX[0] = event.getX();
+                    cursorDragMode[0] = false;
+                    modeSwiped[0] = false;
+                    cancelPendingSpaceHold();
+                    pendingSpaceHold = () -> {
+                        if (!modeSwiped[0]) {
+                            cursorDragMode[0] = true;
+                            centerLabel.setText("◀  |  ▶");
+                            performTapHaptic(v);
+                        }
+                    };
+                    repeatHandler.postDelayed(pendingSpaceHold, SPACE_CURSOR_HOLD_MS);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float totalDx = event.getX() - downX[0];
+                    if (cursorDragMode[0]) {
+                        float stepDx = event.getX() - lastStepX[0];
+                        while (stepDx >= cursorStepPx) {
+                            moveCursor(1);
+                            lastStepX[0] += cursorStepPx;
+                            stepDx = event.getX() - lastStepX[0];
+                            performTapHaptic(v);
+                        }
+                        while (stepDx <= -cursorStepPx) {
+                            moveCursor(-1);
+                            lastStepX[0] -= cursorStepPx;
+                            stepDx = event.getX() - lastStepX[0];
+                            performTapHaptic(v);
+                        }
+                    } else if (Math.abs(totalDx) >= swipeSwitchPx) {
+                        cancelPendingSpaceHold();
+                        modeSwiped[0] = true;
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    cancelPendingSpaceHold();
+                    animateKeyUp(v);
+                    centerLabel.setText(defaultLabel);
+                    if (cursorDragMode[0]) {
+                        lastSpaceTapTimeMs = 0L;
+                        refreshSuggestions();
+                    } else if (modeSwiped[0]) {
+                        float dx = event.getX() - downX[0];
+                        Mode next = nextModeForSwipe(currentMode, dx >= 0 ? 1 : -1);
+                        switchToMode(next);
+                    } else {
+                        onSpacePressed();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    cancelPendingSpaceHold();
+                    animateKeyUp(v);
+                    centerLabel.setText(defaultLabel);
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        return container;
+    }
+
+    private View createPeriodPopupKey(int hPx, float weight) {
+        TextView btn = createKeyButtonPx(".", hPx, scaledTextSp(18),
+                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
+        btn.setTag("period_popup_key");
+        btn.setContentDescription(". (। ? ! : ;)");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, weight);
+        lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+        btn.setLayoutParams(lp);
+
+        final Runnable periodLongRunnable = () -> {
+            periodPopupActive = true;
+            periodPopupSelectedIndex = 0;
+            dismissKeyPopup();
+            performTapHaptic(btn);
+            showStripPopup(btn, PERIOD_POPUP_OPTIONS, periodPopupSelectedIndex);
+        };
+
+        btn.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    periodPopupActive = false;
+                    periodPopupSelectedIndex = 0;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    showKeyPopup(v, ".");
+                    repeatHandler.removeCallbacks(periodLongRunnable);
+                    repeatHandler.postDelayed(periodLongRunnable, PERIOD_POPUP_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (periodPopupActive && stripPopupWindow != null && stripPopupWindow.isShowing()) {
+                        float relX = event.getX() - v.getWidth() / 2f;
+                        int step = dp(38);
+                        int idx = Math.round(relX / step) + 2;
+                        idx = Math.max(0, Math.min(PERIOD_POPUP_OPTIONS.length - 1, idx));
+                        if (idx != periodPopupSelectedIndex) {
+                            periodPopupSelectedIndex = idx;
+                            highlightStripPopupIndex(idx);
+                            performTapHaptic(v);
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    repeatHandler.removeCallbacks(periodLongRunnable);
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    if (periodPopupActive) {
+                        dismissStripPopup();
+                        periodPopupActive = false;
+                        onPunctuationPressed(PERIOD_POPUP_OPTIONS[periodPopupSelectedIndex]);
+                    } else {
+                        onPunctuationPressed(".");
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    repeatHandler.removeCallbacks(periodLongRunnable);
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    dismissStripPopup();
+                    periodPopupActive = false;
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        return btn;
+    }
+
     private View createCommaSettingsKey(int heightPx, float weight) {
         FrameLayout container = new FrameLayout(this);
+        container.setTag("comma_settings_key");
         container.setBackground(createKeyDrawable(
                 activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, dp(cornerRadiusDp)));
+        container.setElevation(dp(1));
         container.setClickable(true);
         container.setFocusable(true);
         container.setContentDescription(getString(R.string.cd_comma_settings));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, heightPx, weight);
-        lp.setMargins(dp(1), 0, dp(1), 0);
+        lp.setMargins(hGapPx(), 0, hGapPx(), 0);
         container.setLayoutParams(lp);
 
         TextView tvComma = new TextView(this);
         tvComma.setText(",");
         tvComma.setTextColor(activeTheme.keyTextColor);
-        tvComma.setTextSize(TypedValue.COMPLEX_UNIT_SP, scaledTextSp(17));
+        tvComma.setTextSize(TypedValue.COMPLEX_UNIT_SP, scaledTextSp(18));
         tvComma.setTypeface(Typeface.DEFAULT_BOLD);
         tvComma.setGravity(Gravity.CENTER);
         container.addView(tvComma, new FrameLayout.LayoutParams(
@@ -1869,15 +2565,14 @@ public class MyKeyboardService extends InputMethodService {
 
         TextView tvGearHint = new TextView(this);
         tvGearHint.setText("⚙");
-        tvGearHint.setTextColor(activeTheme.keyHintColor);
+        tvGearHint.setTextColor(KeyboardTheme.applyOpacity(activeTheme.keyTextColor, 35));
         tvGearHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
         tvGearHint.setPadding(0, dp(2), dp(3), 0);
-        FrameLayout.LayoutParams gearLp = new FrameLayout.LayoutParams(
+        container.addView(tvGearHint, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END
-        );
-        container.addView(tvGearHint, gearLp);
+        ));
 
         container.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
@@ -1917,26 +2612,6 @@ public class MyKeyboardService extends InputMethodService {
             startActivity(intent);
         } catch (Exception ignored) {
         }
-    }
-
-    private String getSpacebarLabel() {
-        if (currentMode == Mode.EN) {
-            return "English";
-        } else if (currentMode == Mode.BANGLA) {
-            return "বাংলা";
-        } else {
-            return "Avro • বাংলা";
-        }
-    }
-
-    private TextView createPunctuationKey(String symbol, int hPx, float weight) {
-        TextView btn = createKeyButtonPx(symbol, hPx, scaledTextSp(16),
-                activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, weight);
-        lp.setMargins(dp(1), 0, dp(1), 0);
-        btn.setLayoutParams(lp);
-        attachSmoothPunctuationTouch(btn, symbol);
-        return btn;
     }
 
     private void attachSmoothCharKeyTouch(TextView btn, boolean isAvro) {
@@ -1985,7 +2660,7 @@ public class MyKeyboardService extends InputMethodService {
         });
     }
 
-    private void attachActionKeyTouch(TextView btn, Runnable action) {
+    private void attachActionKeyTouch(View btn, Runnable action) {
         btn.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -1998,65 +2673,6 @@ public class MyKeyboardService extends InputMethodService {
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     animateKeyUp(v);
-                    return true;
-                default:
-                    return false;
-            }
-        });
-    }
-
-    private void attachSpacebarTouchListener(TextView spaceBtn, String defaultLabel) {
-        final float[] downX = new float[1];
-        final float[] lastStepX = new float[1];
-        final boolean[] swiped = new boolean[1];
-        final float swipeStartThreshold = dp(16);
-        final float cursorStepPx = dp(14);
-
-        spaceBtn.setOnTouchListener((v, event) -> {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    animateKeyDown(v);
-                    performTapHaptic(v);
-                    downX[0] = event.getX();
-                    lastStepX[0] = event.getX();
-                    swiped[0] = false;
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    float dx = event.getX() - downX[0];
-                    if (!swiped[0] && Math.abs(dx) >= swipeStartThreshold) {
-                        swiped[0] = true;
-                        lastStepX[0] = event.getX();
-                        spaceBtn.setText("◀   ▶");
-                    }
-                    if (swiped[0]) {
-                        float stepDx = event.getX() - lastStepX[0];
-                        while (stepDx >= cursorStepPx) {
-                            moveCursor(1);
-                            lastStepX[0] += cursorStepPx;
-                            stepDx = event.getX() - lastStepX[0];
-                            performTapHaptic(v);
-                        }
-                        while (stepDx <= -cursorStepPx) {
-                            moveCursor(-1);
-                            lastStepX[0] -= cursorStepPx;
-                            stepDx = event.getX() - lastStepX[0];
-                            performTapHaptic(v);
-                        }
-                    }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    animateKeyUp(v);
-                    spaceBtn.setText(defaultLabel);
-                    if (!swiped[0]) {
-                        onSpacePressed();
-                    } else {
-                        lastSpaceTapTimeMs = 0L;
-                        refreshSuggestions();
-                    }
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    animateKeyUp(v);
-                    spaceBtn.setText(defaultLabel);
                     return true;
                 default:
                     return false;
@@ -2078,13 +2694,29 @@ public class MyKeyboardService extends InputMethodService {
     private void animateKeyDown(View v) {
         v.setPressed(true);
         v.animate().cancel();
-        v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(35).start();
+        // Scale 0.95 + subtle teal glow
+        v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(35).start();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && v instanceof FrameLayout) {
+            GradientDrawable glow = new GradientDrawable();
+            glow.setShape(GradientDrawable.RECTANGLE);
+            glow.setCornerRadius(dp(cornerRadiusDp));
+            glow.setColor(KeyboardTheme.applyOpacity(activeTheme.accentColor, 22));
+            glow.setStroke(dp(1), KeyboardTheme.applyOpacity(activeTheme.accentColor, 65));
+            ((FrameLayout) v).setForeground(glow);
+        }
     }
 
     private void animateKeyUp(View v) {
         v.setPressed(false);
         v.animate().cancel();
-        v.animate().scaleX(1f).scaleY(1f).setDuration(60).start();
+        v.animate().scaleX(1f).scaleY(1f).setDuration(KEY_GLOW_DURATION_MS).start();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && v instanceof FrameLayout) {
+            v.postDelayed(() -> {
+                if (!v.isPressed()) {
+                    ((FrameLayout) v).setForeground(null);
+                }
+            }, KEY_GLOW_DURATION_MS);
+        }
     }
 
     private void onCharacterKeyPressed(String keyLabel, boolean isAvro) {
@@ -2158,38 +2790,48 @@ public class MyKeyboardService extends InputMethodService {
         updateShiftButtonVisualsInPlace();
     }
 
-    private String resolveShiftLabel() {
-        if (isSymbolsPanel) {
-            return isSymbolsPage2 ? "?123" : "=\\<";
-        } else if (currentMode == Mode.BANGLA) {
-            return isShifted ? "⇧ ১/২" : "⇧ ২/২";
-        } else if (isCapsLocked) {
-            return "⇪";
-        } else {
-            return "⇧";
-        }
-    }
-
     private void updateShiftButtonVisualsInPlace() {
         if (activeShiftBtn == null) {
             return;
         }
         boolean shiftActive = !isSymbolsPanel && (isShifted || isCapsLocked);
-        activeShiftBtn.setText(resolveShiftLabel());
         activeShiftBtn.setBackground(createKeyDrawable(
                 shiftActive ? activeTheme.accentColor : activeTheme.keySpecialColor,
                 shiftActive ? activeTheme.accentPressedColor : activeTheme.keySpecialPressedColor,
                 dp(cornerRadiusDp)
         ));
-        activeShiftBtn.setTextColor(shiftActive ? activeTheme.accentTextColor : activeTheme.keyTextColor);
+
+        boolean showTextMode = isSymbolsPanel || currentMode == Mode.BANGLA || isCapsLocked;
+        if (activeShiftIcon != null && activeShiftText != null) {
+            if (showTextMode) {
+                activeShiftIcon.setVisibility(View.GONE);
+                activeShiftText.setVisibility(View.VISIBLE);
+                String label;
+                if (isSymbolsPanel) {
+                    label = isSymbolsPage2 ? "?123" : "=\\<";
+                } else if (currentMode == Mode.BANGLA) {
+                    label = isShifted ? "১/২" : "২/২";
+                } else {
+                    label = "⇪";
+                }
+                activeShiftText.setText(label);
+                activeShiftText.setTextColor(shiftActive ? Color.WHITE : activeTheme.keyTextColor);
+            } else {
+                activeShiftText.setVisibility(View.GONE);
+                activeShiftIcon.setVisibility(View.VISIBLE);
+                activeShiftIcon.setColorFilter(shiftActive ? Color.WHITE : activeTheme.keyTextColor,
+                        PorterDuff.Mode.SRC_IN);
+            }
+        }
     }
 
     private void onSpacePressed() {
         InputConnection ic = getCurrentInputConnection();
         long now = System.currentTimeMillis();
 
-        // Double tap space = ". "
-        if (ic != null
+        // Double tap space = "। " in Bangla/Avro, ". " in EN (when enabled)
+        if (doubleSpacePeriodEnabled
+                && ic != null
                 && avroComposingBuffer.length() == 0
                 && !hasActiveComposing
                 && (now - lastSpaceTapTimeMs) <= DOUBLE_TAP_SPACE_MS) {
@@ -2203,7 +2845,7 @@ public class MyKeyboardService extends InputMethodService {
                         && prevNonSpace != '!' && prevNonSpace != '।') {
                     ic.beginBatchEdit();
                     ic.deleteSurroundingText(1, 0);
-                    ic.commitText(". ", 1);
+                    ic.commitText(getDoubleSpaceTextForMode(currentMode), 1);
                     ic.endBatchEdit();
                     lastSpaceTapTimeMs = 0L;
                     updateAutoCapitalization(true);
@@ -2213,8 +2855,8 @@ public class MyKeyboardService extends InputMethodService {
             }
         }
 
-        // Learn frequently typed words (only outside password fields)
-        if (!isPasswordField) {
+        // Learn frequently typed words (blocked in password fields and incognito mode)
+        if (!isPasswordField && !incognitoEnabled) {
             if (currentMode == Mode.AVRO && avroComposingBuffer.length() > 0) {
                 String romanKey = avroComposingBuffer.toString();
                 String bnWord = AvroParser.parseForDisplay(romanKey);
@@ -2327,7 +2969,6 @@ public class MyKeyboardService extends InputMethodService {
         } else {
             CharSequence before = ic.getTextBeforeCursor(2, 0);
             if (before != null && before.length() > 0) {
-                // If deleting a character leaves a trailing hasant, delete it together
                 if (before.length() >= 2 && before.charAt(0) == AvroParser.HASANT) {
                     ic.deleteSurroundingText(2, 0);
                 } else {
@@ -2388,7 +3029,7 @@ public class MyKeyboardService extends InputMethodService {
         refreshSuggestions();
     }
 
-    private void attachBackspaceTouchListener(TextView backspaceBtn) {
+    private void attachBackspaceTouchListener(View backspaceBtn) {
         backspaceBtn.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -2417,8 +3058,8 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void updateAutoCapitalization(boolean updateUiInPlace) {
-        if (currentMode != Mode.EN || isSymbolsPanel || isNumpadPanel
-                || isEmojiPanel || isClipboardPanel || isCapsLocked) {
+        if (!autoCapitalEnabled || currentMode != Mode.EN || isSymbolsPanel || isNumpadPanel
+                || isEmojiPanel || isClipboardPanel || isTextEditPanel || isCapsLocked) {
             return;
         }
         boolean shouldCap = shouldAutoCapitalizeSentence();
@@ -2502,11 +3143,12 @@ public class MyKeyboardService extends InputMethodService {
         btn.setText(text);
         btn.setTextColor(textColor);
         btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp);
-        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         btn.setGravity(Gravity.CENTER);
         btn.setSingleLine(true);
         btn.setMinHeight(heightPx);
         btn.setMinimumHeight(heightPx);
+        btn.setElevation(dp(1));
         btn.setBackground(createKeyDrawable(normalColor, pressedColor, dp(cornerRadiusDp)));
         btn.setClickable(true);
         btn.setFocusable(true);
@@ -2521,7 +3163,7 @@ public class MyKeyboardService extends InputMethodService {
                 radiusPx,
                 borderEnabled,
                 dp(1),
-                keyOpacityPercent
+                resolvedKeyOpacity()
         );
     }
 
@@ -2530,7 +3172,25 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void performTapHaptic(View view) {
-        if (hapticEnabled && view != null) {
+        if (soundEnabled && audioManager != null) {
+            try {
+                audioManager.playSoundEffect(SoundEffectConstants.CLICK, 0.35f);
+            } catch (Exception ignored) {
+            }
+        }
+        if (!hapticEnabled) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator != null && vibrator.hasVibrator()) {
+                long durationMs = 10L + Math.round((vibrationStrength / 100f) * 28L);
+                int amplitude = Math.max(20, Math.min(255, Math.round((vibrationStrength / 100f) * 255f)));
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs, amplitude));
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        if (view != null) {
             view.performHapticFeedback(
                     HapticFeedbackConstants.KEYBOARD_TAP,
                     HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
