@@ -342,4 +342,7 @@
     <string name="setup_step3_btn">শেষ করুন ✓</string>
     <string name="setup_incomplete_hint">সেটআপ অসম্পূর্ণ • চালু করতে ট্যাপ করুন</string>
     <string name="setup_progress_cd_format">সেটআপ ধাপ %1$d / 3</string>
+
+    <string name="setting_letter_symbol_title">অক্ষরে লং প্রেস symbol</string>
+    <string name="setting_letter_symbol_desc">EN, Avro ও বাংলায় অক্ষর ধরে রাখলে চিহ্ন বসবে (@, #, ৳, %, !, ?)</string>
 </resources>

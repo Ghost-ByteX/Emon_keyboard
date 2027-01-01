@@ -441,6 +441,7 @@ public final class SettingsUiHelper {
         LinearLayout barWrapper = new LinearLayout(activity);
         barWrapper.setOrientation(LinearLayout.VERTICAL);
         barWrapper.setBackgroundColor(p.card);
+        barWrapper.setElevation(dp(activity, 8));
         barWrapper.setTag("bottom_nav_bar");
 
         View topLine = new View(activity);
@@ -449,11 +450,13 @@ public final class SettingsUiHelper {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1)));
 
         LinearLayout row = new LinearLayout(activity);
+        row.setTag("bottom_nav_row");
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6));
+        row.setMinimumHeight(dp(activity, 72));
+        row.setPadding(dp(activity, 16), dp(activity, 6), dp(activity, 16), dp(activity, 6));
 
-        row.addView(createNavItem(activity, "nav_tab_home", "🏠",
+        row.addView(createNavItem(activity, "home", R.drawable.ic_nav_home,
                 activity.getString(R.string.nav_home), activeTab == NavTab.HOME, p, () -> {
                     if (activeTab != NavTab.HOME) {
                         android.content.Intent i = new android.content.Intent(activity, MainActivity.class);
@@ -462,9 +465,9 @@ public final class SettingsUiHelper {
                         activity.startActivity(i);
                         activity.finish();
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
-        row.addView(createNavItem(activity, "nav_tab_tutorial", "💡",
+        row.addView(createNavItem(activity, "tutorial", R.drawable.ic_nav_tutorial,
                 activity.getString(R.string.nav_tutorial), activeTab == NavTab.TUTORIAL, p, () -> {
                     if (activeTab != NavTab.TUTORIAL) {
                         android.content.Intent i = new android.content.Intent(activity, KeyMapActivity.class);
@@ -473,9 +476,9 @@ public final class SettingsUiHelper {
                             activity.finish();
                         }
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
-        row.addView(createNavItem(activity, "nav_tab_profile", "👤",
+        row.addView(createNavItem(activity, "profile", R.drawable.ic_nav_profile,
                 activity.getString(R.string.nav_profile), activeTab == NavTab.PROFILE, p, () -> {
                     if (activeTab != NavTab.PROFILE) {
                         android.content.Intent i = new android.content.Intent(activity, DeveloperInfoActivity.class);
@@ -484,47 +487,67 @@ public final class SettingsUiHelper {
                             activity.finish();
                         }
                     }
-                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         barWrapper.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 72)));
         return barWrapper;
     }
 
-    private static View createNavItem(Context ctx, String tag, String icon, String label,
+    private static View createNavItem(Context ctx, String key, int iconRes, String label,
                                       boolean active, Palette p, Runnable onClick) {
-        LinearLayout item = new LinearLayout(ctx);
-        item.setTag(tag);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setGravity(Gravity.CENTER);
-        item.setMinimumHeight(dp(ctx, 50));
-        item.setPadding(dp(ctx, 6), dp(ctx, 4), dp(ctx, 6), dp(ctx, 4));
-        item.setClickable(true);
-        item.setFocusable(true);
-        item.setBackground(createRipple(Color.TRANSPARENT, Color.TRANSPARENT, dp(ctx, 14), p));
-        item.setContentDescription(label);
-        item.setOnClickListener(v -> onClick.run());
+        FrameLayout slot = new FrameLayout(ctx);
+        slot.setTag("nav_tab_" + key);
+        slot.setClickable(true);
+        slot.setFocusable(true);
+        slot.setMinimumHeight(dp(ctx, 48));
+        slot.setContentDescription(label);
+        slot.setPadding(dp(ctx, 4), dp(ctx, 2), dp(ctx, 4), dp(ctx, 2));
+        slot.setBackground(createRipple(Color.TRANSPARENT, Color.TRANSPARENT, dp(ctx, 24), p));
+        slot.setOnClickListener(v -> onClick.run());
 
-        TextView tvIcon = new TextView(ctx);
-        tvIcon.setText(icon);
-        tvIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        tvIcon.setGravity(Gravity.CENTER);
-        tvIcon.setPadding(dp(ctx, 14), dp(ctx, 2), dp(ctx, 14), dp(ctx, 2));
+        // Single pill wraps BOTH icon (24dp) + label (12sp) cleanly together when selected
+        LinearLayout pill = new LinearLayout(ctx);
+        pill.setTag("nav_pill_" + key);
+        pill.setOrientation(LinearLayout.VERTICAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6));
         if (active) {
-            tvIcon.setBackground(createRounded(
-                    KeyboardTheme.applyOpacity(p.teal, 24), Color.TRANSPARENT, dp(ctx, 14)));
+            GradientDrawable pillBg = new GradientDrawable();
+            pillBg.setShape(GradientDrawable.RECTANGLE);
+            pillBg.setCornerRadius(dp(ctx, 24));
+            pillBg.setColor(p.teal);
+            pill.setBackground(pillBg);
+        } else {
+            pill.setBackground(null);
         }
-        item.addView(tvIcon);
+
+        ImageView ivIcon = new ImageView(ctx);
+        ivIcon.setTag("nav_icon_" + key);
+        ivIcon.setImageResource(iconRes);
+        ivIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ivIcon.setColorFilter(active ? Color.WHITE : p.textSecondary, PorterDuff.Mode.SRC_IN);
+        pill.addView(ivIcon, new LinearLayout.LayoutParams(dp(ctx, 24), dp(ctx, 24)));
 
         TextView tvLabel = new TextView(ctx);
+        tvLabel.setTag("nav_label_" + key);
         tvLabel.setText(label);
-        tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         tvLabel.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        tvLabel.setTextColor(active ? p.tealBright : p.textSecondary);
+        tvLabel.setTextColor(active ? Color.WHITE : p.textSecondary);
+        tvLabel.setGravity(Gravity.CENTER);
+        tvLabel.setSingleLine(true);
+        tvLabel.setIncludeFontPadding(true);
         tvLabel.setPadding(0, dp(ctx, 2), 0, 0);
-        item.addView(tvLabel);
+        pill.addView(tvLabel, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        return item;
+        slot.addView(pill, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+
+        return slot;
     }
 
     public static LinearLayout buildSubPageScaffoldWithNav(Activity activity, String title,
@@ -547,7 +570,7 @@ public final class SettingsUiHelper {
                     dp(activity, 16) + bars.left,
                     dp(activity, 8),
                     dp(activity, 16) + bars.right,
-                    dp(activity, 20)
+                    dp(activity, 90)
             );
             navBar.setPadding(bars.left, 0, bars.right, bars.bottom);
             return insets;

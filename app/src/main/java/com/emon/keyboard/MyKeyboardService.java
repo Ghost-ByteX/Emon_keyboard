@@ -64,15 +64,17 @@ import java.util.List;
  */
 public class MyKeyboardService extends InputMethodService {
 
-    public static final String[] PERIOD_POPUP_OPTIONS = {"।", "?", "!", ":", ";"};
+    public static final String[] PERIOD_POPUP_OPTIONS = {"/", "।", "?", "!", ":"};
+    public static final String[] COMMA_POPUP_OPTIONS = {"'", "।", "⚙"};
 
     private static final long BACKSPACE_INITIAL_DELAY_MS = 350L;
     private static final long BACKSPACE_CHAR_INTERVAL_MS = 55L;
     private static final long BACKSPACE_WORD_THRESHOLD_MS = 1000L;
     private static final long BACKSPACE_WORD_INTERVAL_MS = 130L;
     private static final long DOUBLE_TAP_SPACE_MS = 380L;
-    private static final long COMMA_SETTINGS_LONG_PRESS_MS = 480L;
+    private static final long COMMA_SETTINGS_LONG_PRESS_MS = 380L;
     private static final long PERIOD_POPUP_LONG_PRESS_MS = 320L;
+    private static final long LETTER_SYMBOL_LONG_PRESS_MS = 400L;
     private static final long DIGIT_LONG_PRESS_MS = 380L;
     private static final long SYMBOLS_LONG_PRESS_MS = 380L;
     private static final long CLIPBOARD_EDIT_LONG_PRESS_MS = 420L;
@@ -109,6 +111,7 @@ public class MyKeyboardService extends InputMethodService {
     private boolean doubleSpacePeriodEnabled = KeyboardPrefs.DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED;
     private boolean volumeCursorEnabled = KeyboardPrefs.DEFAULT_VOLUME_CURSOR_ENABLED;
     private boolean cvxLongPressEnabled = KeyboardPrefs.DEFAULT_CVX_LONG_PRESS_ENABLED;
+    private boolean letterSymbolLongPressEnabled = KeyboardPrefs.DEFAULT_LETTER_SYMBOL_LONG_PRESS;
     private boolean incognitoEnabled = false;
     private boolean showNumberRow = KeyboardPrefs.DEFAULT_SHOW_NUMBER_ROW;
     private boolean oneHandEnabled = false;
@@ -129,7 +132,9 @@ public class MyKeyboardService extends InputMethodService {
     private final Handler repeatHandler = new Handler(Looper.getMainLooper());
     private boolean isBackspaceRepeating = false;
     private long backspaceDownTimeMs = 0L;
-    private boolean commaLongPressTriggered = false;
+    private boolean commaPopupActive = false;
+    private int commaPopupSelectedIndex = 1;
+    private Runnable pendingCommaLongPress;
     private boolean symbolsLongPressTriggered = false;
     private boolean clipboardLongPressTriggered = false;
     private boolean micLongPressTriggered = false;
@@ -218,7 +223,8 @@ public class MyKeyboardService extends InputMethodService {
                         loadTypingFeelPrefs();
                         updateToolbarState();
                     });
-                } else if (KeyboardPrefs.KEY_CVX_LONG_PRESS_ENABLED.equals(key)) {
+                } else if (KeyboardPrefs.KEY_CVX_LONG_PRESS_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_LETTER_SYMBOL_LONG_PRESS.equals(key)) {
                     repeatHandler.post(() -> {
                         loadTypingFeelPrefs();
                         if (rootContainer != null) {
@@ -285,14 +291,13 @@ public class MyKeyboardService extends InputMethodService {
         }
     };
 
-    private final Runnable commaLongPressRunnable = () -> {
-        commaLongPressTriggered = true;
-        dismissKeyPopup();
-        if (rootContainer != null) {
-            performTapHaptic(rootContainer);
+    private void cancelPendingCommaLongPress() {
+        if (pendingCommaLongPress != null) {
+            repeatHandler.removeCallbacks(pendingCommaLongPress);
+            pendingCommaLongPress = null;
         }
-        openKeyboardSettingsScreen();
-    };
+        commaPopupActive = false;
+    }
 
     private final Runnable symbolsLongPressRunnable = () -> {
         symbolsLongPressTriggered = true;
@@ -389,6 +394,58 @@ public class MyKeyboardService extends InputMethodService {
         }
     }
 
+    public static final String[] ROW_2_SYMBOLS = {"@", "#", "৳", "%", "&", "-", "+", "(", ")"};
+    public static final String[] ROW_3_SYMBOLS = {"*", null, null, null, ";", "!", "?"};
+
+    public static String getLetterSymbol(String keyLower) {
+        if (keyLower == null) {
+            return null;
+        }
+        switch (keyLower.toLowerCase(java.util.Locale.US)) {
+            case "a":
+                return "@";
+            case "s":
+                return "#";
+            case "d":
+                return "৳";
+            case "f":
+                return "%";
+            case "g":
+                return "&";
+            case "h":
+                return "-";
+            case "j":
+                return "+";
+            case "k":
+                return "(";
+            case "l":
+                return ")";
+            case "z":
+                return "*";
+            case "b":
+                return ";";
+            case "n":
+                return "!";
+            case "m":
+                return "?";
+            default:
+                return null;
+        }
+    }
+
+    public static String getBanglaRowSymbol(int rowNumber, int keyIndex) {
+        if (keyIndex < 0) {
+            return null;
+        }
+        if (rowNumber == 2 && keyIndex < ROW_2_SYMBOLS.length) {
+            return ROW_2_SYMBOLS[keyIndex];
+        }
+        if (rowNumber == 3 && keyIndex < ROW_3_SYMBOLS.length) {
+            return ROW_3_SYMBOLS[keyIndex];
+        }
+        return null;
+    }
+
     private void cancelPendingKeyLongPress() {
         if (pendingKeyLongPress != null) {
             repeatHandler.removeCallbacks(pendingKeyLongPress);
@@ -442,7 +499,7 @@ public class MyKeyboardService extends InputMethodService {
         if (clipboardManager != null) {
             clipboardManager.removePrimaryClipChangedListener(clipChangedListener);
         }
-        repeatHandler.removeCallbacks(commaLongPressRunnable);
+        cancelPendingCommaLongPress();
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
         repeatHandler.removeCallbacks(clipboardLongPressRunnable);
         repeatHandler.removeCallbacks(micLongPressRunnable);
@@ -474,6 +531,7 @@ public class MyKeyboardService extends InputMethodService {
         doubleSpacePeriodEnabled = KeyboardPrefs.isDoubleSpacePeriodEnabled(this);
         volumeCursorEnabled = KeyboardPrefs.isVolumeCursorEnabled(this);
         cvxLongPressEnabled = KeyboardPrefs.isCvxLongPressEnabled(this);
+        letterSymbolLongPressEnabled = KeyboardPrefs.isLetterSymbolLongPressEnabled(this);
         incognitoEnabled = KeyboardPrefs.isIncognitoEnabled(this);
     }
 
@@ -955,7 +1013,7 @@ public class MyKeyboardService extends InputMethodService {
     @Override
     public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
-        repeatHandler.removeCallbacks(commaLongPressRunnable);
+        cancelPendingCommaLongPress();
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
         repeatHandler.removeCallbacks(clipboardLongPressRunnable);
         repeatHandler.removeCallbacks(micLongPressRunnable);
@@ -1935,7 +1993,7 @@ public class MyKeyboardService extends InputMethodService {
         if (!isShifted) {
             keysContainer.addView(createCharRow(KeyboardLayouts.BN_KAR_ROW, null, 40, Math.max(15, fontSizeSp - 3), false, true));
             keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_1, null, 48, Math.max(16, fontSizeSp - 2), false, false));
-            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_2, null, 48, Math.max(16, fontSizeSp - 2), false, false));
+            keysContainer.addView(createCharRow(KeyboardLayouts.BN_P1_ROW_2, null, 48, Math.max(16, fontSizeSp - 2), false, false, 2));
             keysContainer.addView(createShiftRow(KeyboardLayouts.BN_P1_ROW_3, null, false));
         } else {
             if (showNumberRow) {
@@ -2173,6 +2231,12 @@ public class MyKeyboardService extends InputMethodService {
 
     private LinearLayout createCharRow(String[] lowerKeys, String[] upperKeys,
                                        int baseHeightDp, int baseTextSp, boolean isAvro, boolean compactTone) {
+        return createCharRow(lowerKeys, upperKeys, baseHeightDp, baseTextSp, isAvro, compactTone, 0);
+    }
+
+    private LinearLayout createCharRow(String[] lowerKeys, String[] upperKeys,
+                                       int baseHeightDp, int baseTextSp, boolean isAvro, boolean compactTone,
+                                       int banglaSymbolRow) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
@@ -2193,17 +2257,29 @@ public class MyKeyboardService extends InputMethodService {
             String lower = lowerKeys[i];
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
+            String symHint = (!isSymbolsPanel && letterSymbolLongPressEnabled && banglaSymbolRow > 0)
+                    ? getBanglaRowSymbol(banglaSymbolRow, i)
+                    : null;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, textSp, bgColor, pressedColor, activeTheme.keyTextColor);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
-            keyBtn.setLayoutParams(lp);
+            if (symHint != null) {
+                FrameLayout symKey = createSymbolLongPressKeyView(
+                        display, lower, upperStr, symHint, hPx, textSp,
+                        bgColor, pressedColor, upperKeys != null, isAvro);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                row.addView(symKey, lp);
+            } else {
+                TextView keyBtn = createKeyButtonPx(display, hPx, textSp, bgColor, pressedColor, activeTheme.keyTextColor);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                keyBtn.setLayoutParams(lp);
 
-            if (upperKeys != null) {
-                activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                if (upperKeys != null) {
+                    activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                }
+                attachSmoothCharKeyTouch(keyBtn, isAvro);
+                row.addView(keyBtn);
             }
-            attachSmoothCharKeyTouch(keyBtn, isAvro);
-            row.addView(keyBtn);
         }
         return row;
     }
@@ -2230,18 +2306,31 @@ public class MyKeyboardService extends InputMethodService {
             String lower = lowerKeys[i];
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
+            String symHint = (!isSymbolsPanel && letterSymbolLongPressEnabled && (currentMode == Mode.EN || isAvro))
+                    ? getLetterSymbol(lower)
+                    : null;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, textSp,
-                    activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
-            keyBtn.setLayoutParams(lp);
+            if (symHint != null) {
+                FrameLayout symKey = createSymbolLongPressKeyView(
+                        display, lower, upperStr, symHint, hPx, textSp,
+                        activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor,
+                        upperKeys != null, isAvro);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                row.addView(symKey, lp);
+            } else {
+                TextView keyBtn = createKeyButtonPx(display, hPx, textSp,
+                        activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                keyBtn.setLayoutParams(lp);
 
-            if (upperKeys != null) {
-                activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                if (upperKeys != null) {
+                    activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                }
+                attachSmoothCharKeyTouch(keyBtn, isAvro);
+                row.addView(keyBtn);
             }
-            attachSmoothCharKeyTouch(keyBtn, isAvro);
-            row.addView(keyBtn);
         }
 
         row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 0.50f));
@@ -2318,11 +2407,27 @@ public class MyKeyboardService extends InputMethodService {
             String cvxHint = (!isSymbolsPanel && cvxLongPressEnabled && (currentMode == Mode.EN || isAvro))
                     ? getCvxHintLabel(lower)
                     : null;
+            String symHint = null;
+            if (cvxHint == null && !isSymbolsPanel && letterSymbolLongPressEnabled) {
+                if (currentMode == Mode.BANGLA && lowerKeys == KeyboardLayouts.BN_P1_ROW_3) {
+                    symHint = getBanglaRowSymbol(3, i);
+                } else if (currentMode == Mode.EN || isAvro) {
+                    symHint = getLetterSymbol(lower);
+                }
+            }
             if (cvxHint != null) {
                 FrameLayout cvxKey = createCvxShortcutKeyView(display, lower, upperStr, cvxHint, hPx, keySp, upperKeys != null, isAvro);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
                 lp.setMargins(hGapPx(), 0, hGapPx(), 0);
                 row.addView(cvxKey, lp);
+            } else if (symHint != null) {
+                FrameLayout symKey = createSymbolLongPressKeyView(
+                        display, lower, upperStr, symHint, hPx, keySp,
+                        activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor,
+                        upperKeys != null, isAvro);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                row.addView(symKey, lp);
             } else {
                 TextView keyBtn = createKeyButtonPx(display, hPx, keySp,
                         activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
@@ -2590,7 +2695,7 @@ public class MyKeyboardService extends InputMethodService {
         TextView btn = createKeyButtonPx(".", hPx, scaledTextSp(18),
                 activeTheme.keySpecialColor, activeTheme.keySpecialPressedColor, activeTheme.keyTextColor);
         btn.setTag("period_popup_key");
-        btn.setContentDescription(". (। ? ! : ;)");
+        btn.setContentDescription(". (/ । ? ! :)");
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, weight);
         lp.setMargins(hGapPx(), 0, hGapPx(), 0);
         btn.setLayoutParams(lp);
@@ -2691,25 +2796,56 @@ public class MyKeyboardService extends InputMethodService {
         container.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    commaLongPressTriggered = false;
+                    cancelPendingCommaLongPress();
+                    commaPopupSelectedIndex = 1;
                     animateKeyDown(v);
                     performTapHaptic(v);
                     showKeyPopup(v, ",");
-                    repeatHandler.removeCallbacks(commaLongPressRunnable);
-                    repeatHandler.postDelayed(commaLongPressRunnable, COMMA_SETTINGS_LONG_PRESS_MS);
+                    pendingCommaLongPress = () -> {
+                        commaPopupActive = true;
+                        commaPopupSelectedIndex = 1;
+                        dismissKeyPopup();
+                        performTapHaptic(container);
+                        showStripPopup(container, COMMA_POPUP_OPTIONS, commaPopupSelectedIndex);
+                    };
+                    repeatHandler.postDelayed(pendingCommaLongPress, COMMA_SETTINGS_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (commaPopupActive && stripPopupWindow != null && stripPopupWindow.isShowing()) {
+                        float relX = event.getX() - v.getWidth() / 2f;
+                        int step = dp(40);
+                        int idx = Math.round(relX / step) + 1;
+                        idx = Math.max(0, Math.min(COMMA_POPUP_OPTIONS.length - 1, idx));
+                        if (idx != commaPopupSelectedIndex) {
+                            commaPopupSelectedIndex = idx;
+                            highlightStripPopupIndex(idx);
+                            performTapHaptic(v);
+                        }
+                    }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    repeatHandler.removeCallbacks(commaLongPressRunnable);
+                    boolean wasPopup = commaPopupActive;
+                    int chosenIdx = commaPopupSelectedIndex;
+                    cancelPendingCommaLongPress();
                     animateKeyUp(v);
                     dismissKeyPopup();
-                    if (!commaLongPressTriggered) {
+                    if (wasPopup) {
+                        dismissStripPopup();
+                        String chosen = COMMA_POPUP_OPTIONS[Math.max(0, Math.min(COMMA_POPUP_OPTIONS.length - 1, chosenIdx))];
+                        if ("⚙".equals(chosen)) {
+                            openKeyboardSettingsScreen();
+                        } else {
+                            onPunctuationPressed(chosen);
+                        }
+                    } else {
                         onPunctuationPressed(",");
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    repeatHandler.removeCallbacks(commaLongPressRunnable);
+                    cancelPendingCommaLongPress();
                     animateKeyUp(v);
                     dismissKeyPopup();
+                    dismissStripPopup();
                     return true;
                 default:
                     return false;
@@ -2903,6 +3039,109 @@ public class MyKeyboardService extends InputMethodService {
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    cancelPendingKeyLongPress();
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        return container;
+    }
+
+    private FrameLayout createSymbolLongPressKeyView(String display, String lower, String upperStr,
+                                                     String symbolHint, int hPx, float keySp,
+                                                     int bgColor, int pressedColor,
+                                                     boolean trackCase, boolean isAvro) {
+        FrameLayout container = new FrameLayout(this);
+        container.setTag("sym_key_" + lower);
+        container.setClickable(true);
+        container.setFocusable(true);
+        container.setElevation(dp(1));
+        container.setContentDescription(display + ", " + symbolHint);
+        container.setBackground(createKeyDrawable(bgColor, pressedColor, dp(cornerRadiusDp)));
+
+        TextView tvPrimary = new TextView(this);
+        tvPrimary.setText(display);
+        tvPrimary.setTextColor(activeTheme.keyTextColor);
+        tvPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, keySp);
+        tvPrimary.setTypeface(Typeface.DEFAULT);
+        tvPrimary.setGravity(Gravity.CENTER);
+        tvPrimary.setIncludeFontPadding(false);
+        container.addView(tvPrimary, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView tvHint = new TextView(this);
+        tvHint.setTag("sym_hint_" + lower);
+        tvHint.setText(symbolHint);
+        tvHint.setTextColor(KeyboardTheme.applyOpacity(activeTheme.accentColor, 45));
+        tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        tvHint.setIncludeFontPadding(false);
+        tvHint.setPadding(0, dp(2), dp(4), 0);
+        container.addView(tvHint, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END));
+
+        if (trackCase) {
+            activeLetterSlots.add(new KeySlot(tvPrimary, lower, upperStr));
+        }
+
+        final boolean[] cancelledBySlide = new boolean[1];
+        final float slideSlopPx = dp(18);
+
+        container.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    cancelledBySlide[0] = false;
+                    cancelPendingKeyLongPress();
+                    keyLongPressTriggered = false;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    showKeyPopup(v, tvPrimary.getText().toString());
+                    pendingKeyLongPress = () -> {
+                        if (!cancelledBySlide[0]) {
+                            keyLongPressTriggered = true;
+                            performTapHaptic(v);
+                            showKeyPopup(v, symbolHint);
+                        }
+                    };
+                    repeatHandler.postDelayed(pendingKeyLongPress, LETTER_SYMBOL_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!cancelledBySlide[0]) {
+                        float x = event.getX();
+                        float y = event.getY();
+                        if (x < -slideSlopPx || x > v.getWidth() + slideSlopPx
+                                || y < -slideSlopPx || y > v.getHeight() + slideSlopPx) {
+                            cancelledBySlide[0] = true;
+                            cancelPendingKeyLongPress();
+                            dismissKeyPopup();
+                            animateKeyUp(v);
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    boolean wasCancelled = cancelledBySlide[0];
+                    boolean firedLong = keyLongPressTriggered;
+                    cancelPendingKeyLongPress();
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    if (!wasCancelled) {
+                        if (firedLong) {
+                            commitPendingAvro();
+                            commitDirectText(symbolHint);
+                            lastSpaceTapTimeMs = 0L;
+                            refreshSuggestions();
+                        } else {
+                            onCharacterKeyPressed(tvPrimary.getText().toString(), isAvro);
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    cancelledBySlide[0] = true;
                     cancelPendingKeyLongPress();
                     animateKeyUp(v);
                     dismissKeyPopup();

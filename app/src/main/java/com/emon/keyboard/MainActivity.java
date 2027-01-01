@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
         int screenW = getResources().getDisplayMetrics().widthPixels;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), bannerHeight - overlapPx, dp(16), dp(20));
+        col.setPadding(dp(16), bannerHeight - overlapPx, dp(16), dp(90));
 
         col.addView(buildFloatingStatusCard());
         col.addView(buildQuickIconGrid());
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
                     dp(16) + bars.left,
                     adjustedBannerH - overlapPx,
                     dp(16) + bars.right,
-                    dp(20));
+                    dp(90));
             bottomNav.setPadding(bars.left, 0, bars.right, bars.bottom);
             return insets;
         });

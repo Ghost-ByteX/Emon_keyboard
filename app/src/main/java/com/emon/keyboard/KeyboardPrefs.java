@@ -71,6 +71,7 @@ public final class KeyboardPrefs {
     public static final String KEY_INCOGNITO_ENABLED = "kb_incognito_enabled";
     public static final String KEY_VOLUME_CURSOR_ENABLED = "kb_volume_cursor_enabled";
     public static final String KEY_CVX_LONG_PRESS_ENABLED = "kb_cvx_long_press_enabled";
+    public static final String KEY_LETTER_SYMBOL_LONG_PRESS = "kb_letter_symbol_long_press";
     public static final String KEY_SETUP_DONE = "setup_done";
 
     public static final String APP_THEME_DARK = "dark";
@@ -125,6 +126,7 @@ public final class KeyboardPrefs {
     public static final boolean DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED = true;
     public static final boolean DEFAULT_VOLUME_CURSOR_ENABLED = true;
     public static final boolean DEFAULT_CVX_LONG_PRESS_ENABLED = true;
+    public static final boolean DEFAULT_LETTER_SYMBOL_LONG_PRESS = true;
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
     public static final int MAX_RECENT_EMOJIS = 36;
@@ -949,6 +951,7 @@ public final class KeyboardPrefs {
             root.put("doubleSpacePeriodEnabled", isDoubleSpacePeriodEnabled(context));
             root.put("volumeCursorEnabled", isVolumeCursorEnabled(context));
             root.put("cvxLongPressEnabled", isCvxLongPressEnabled(context));
+            root.put("letterSymbolLongPress", isLetterSymbolLongPressEnabled(context));
             root.put("voiceLang", getVoiceLanguage(context));
             root.put("appThemeMode", getAppThemeMode(context));
 
@@ -1037,6 +1040,9 @@ public final class KeyboardPrefs {
             if (root.has("cvxLongPressEnabled")) {
                 editor.putBoolean(KEY_CVX_LONG_PRESS_ENABLED, root.optBoolean("cvxLongPressEnabled", DEFAULT_CVX_LONG_PRESS_ENABLED));
             }
+            if (root.has("letterSymbolLongPress")) {
+                editor.putBoolean(KEY_LETTER_SYMBOL_LONG_PRESS, root.optBoolean("letterSymbolLongPress", DEFAULT_LETTER_SYMBOL_LONG_PRESS));
+            }
             if (root.has("voiceLang")) {
                 String lang = root.optString("voiceLang", VOICE_LANG_BN);
                 editor.putString(KEY_VOICE_LANG, VOICE_LANG_EN.equals(lang) ? VOICE_LANG_EN : VOICE_LANG_BN);
@@ -1115,6 +1121,14 @@ public final class KeyboardPrefs {
 
     public static void setSetupDone(Context context, boolean done) {
         getPrefs(context).edit().putBoolean(KEY_SETUP_DONE, done).commit();
+    }
+
+    public static boolean isLetterSymbolLongPressEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_LETTER_SYMBOL_LONG_PRESS, DEFAULT_LETTER_SYMBOL_LONG_PRESS);
+    }
+
+    public static void setLetterSymbolLongPressEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_LETTER_SYMBOL_LONG_PRESS, enabled).commit();
     }
 
     private static int clamp(int value, int min, int max) {

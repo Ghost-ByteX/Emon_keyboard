@@ -38,7 +38,7 @@ public class BigUpdateTest {
 
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
-        assertEquals(31, BuildConfig.VERSION_CODE);
+        assertEquals(32, BuildConfig.VERSION_CODE);
         assertEquals("2.0", BuildConfig.VERSION_NAME);
     }
 
@@ -59,7 +59,8 @@ public class BigUpdateTest {
         assertEquals("। ", MyKeyboardService.getDoubleSpaceTextForMode(Mode.BANGLA));
         assertEquals("। ", MyKeyboardService.getDoubleSpaceTextForMode(Mode.AVRO));
 
-        assertArrayEquals(new String[]{"।", "?", "!", ":", ";"}, MyKeyboardService.PERIOD_POPUP_OPTIONS);
+        assertArrayEquals(new String[]{"/", "।", "?", "!", ":"}, MyKeyboardService.PERIOD_POPUP_OPTIONS);
+        assertArrayEquals(new String[]{"'", "।", "⚙"}, MyKeyboardService.COMMA_POPUP_OPTIONS);
     }
 
     @Test
@@ -131,6 +132,7 @@ public class BigUpdateTest {
         KeyboardPrefs.setShowNumberRow(context, false);
         KeyboardPrefs.setVolumeCursorEnabled(context, false);
         KeyboardPrefs.setCvxLongPressEnabled(context, false);
+        KeyboardPrefs.setLetterSymbolLongPressEnabled(context, false);
         KeyboardPrefs.setAppThemeMode(context, KeyboardPrefs.APP_THEME_LIGHT);
         KeyboardPrefs.addClipboardText(context, "important pinned note");
         KeyboardPrefs.togglePinClipboardItem(context, "important pinned note");
@@ -156,6 +158,7 @@ public class BigUpdateTest {
         assertFalse(KeyboardPrefs.isShowNumberRow(context));
         assertFalse(KeyboardPrefs.isVolumeCursorEnabled(context));
         assertFalse(KeyboardPrefs.isCvxLongPressEnabled(context));
+        assertFalse(KeyboardPrefs.isLetterSymbolLongPressEnabled(context));
         assertEquals(KeyboardPrefs.APP_THEME_LIGHT, KeyboardPrefs.getAppThemeMode(context));
         assertEquals(1, KeyboardPrefs.getLearnedWords(context).size());
         assertEquals("রাহিম", KeyboardPrefs.getLearnedWords(context).get(0).word);
@@ -403,5 +406,96 @@ public class BigUpdateTest {
         cvxSwitch.performClick();
         assertFalse(KeyboardPrefs.isVolumeCursorEnabled(context));
         assertFalse(KeyboardPrefs.isCvxLongPressEnabled(context));
+    }
+
+    @Test
+    public void bottomNavBarLayoutAndSelectionStateAreConsistentAcrossTabs() {
+        KeyboardPrefs.setSetupDone(context, true);
+        float density = context.getResources().getDisplayMetrics().density;
+        float scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
+
+        // Home tab selected on MainActivity
+        MainActivity home = Robolectric.buildActivity(MainActivity.class).create().start().resume().get();
+        View homeDecor = home.getWindow().getDecorView();
+        View navRow = homeDecor.findViewWithTag("bottom_nav_row");
+        assertNotNull(navRow);
+        assertEquals(Math.round(72 * density), navRow.getLayoutParams().height);
+        assertEquals(Math.round(16 * density), navRow.getPaddingLeft());
+        assertEquals(Math.round(16 * density), navRow.getPaddingRight());
+
+        TextView lblHome = homeDecor.findViewWithTag("nav_label_home");
+        TextView lblTutorial = homeDecor.findViewWithTag("nav_label_tutorial");
+        TextView lblProfile = homeDecor.findViewWithTag("nav_label_profile");
+        assertNotNull(lblHome);
+        assertNotNull(lblTutorial);
+        assertNotNull(lblProfile);
+        assertEquals(12f, lblHome.getTextSize() / scaledDensity, 0.5f);
+        assertEquals(12f, lblTutorial.getTextSize() / scaledDensity, 0.5f);
+        assertEquals(12f, lblProfile.getTextSize() / scaledDensity, 0.5f);
+        assertNotNull(homeDecor.findViewWithTag("nav_pill_home").getBackground());
+        org.junit.Assert.assertNull(homeDecor.findViewWithTag("nav_pill_tutorial").getBackground());
+        org.junit.Assert.assertNull(homeDecor.findViewWithTag("nav_pill_profile").getBackground());
+
+        // Tutorial tab selected on KeyMapActivity
+        KeyMapActivity tutorial = Robolectric.buildActivity(KeyMapActivity.class).create().start().resume().get();
+        View tutDecor = tutorial.getWindow().getDecorView();
+        org.junit.Assert.assertNull(tutDecor.findViewWithTag("nav_pill_home").getBackground());
+        assertNotNull(tutDecor.findViewWithTag("nav_pill_tutorial").getBackground());
+        org.junit.Assert.assertNull(tutDecor.findViewWithTag("nav_pill_profile").getBackground());
+
+        // Profile tab selected on DeveloperInfoActivity
+        DeveloperInfoActivity profile = Robolectric.buildActivity(DeveloperInfoActivity.class).create().start().resume().get();
+        View profDecor = profile.getWindow().getDecorView();
+        org.junit.Assert.assertNull(profDecor.findViewWithTag("nav_pill_home").getBackground());
+        org.junit.Assert.assertNull(profDecor.findViewWithTag("nav_pill_tutorial").getBackground());
+        assertNotNull(profDecor.findViewWithTag("nav_pill_profile").getBackground());
+    }
+
+    @Test
+    public void letterSymbolLongPressMappingsPrefsAndCustomizeToggleWork() {
+        assertTrue(KeyboardPrefs.isLetterSymbolLongPressEnabled(context));
+
+        // Row 2 EN/Avro
+        assertEquals("@", MyKeyboardService.getLetterSymbol("a"));
+        assertEquals("#", MyKeyboardService.getLetterSymbol("s"));
+        assertEquals("৳", MyKeyboardService.getLetterSymbol("d"));
+        assertEquals("%", MyKeyboardService.getLetterSymbol("f"));
+        assertEquals("&", MyKeyboardService.getLetterSymbol("g"));
+        assertEquals("-", MyKeyboardService.getLetterSymbol("h"));
+        assertEquals("+", MyKeyboardService.getLetterSymbol("j"));
+        assertEquals("(", MyKeyboardService.getLetterSymbol("k"));
+        assertEquals(")", MyKeyboardService.getLetterSymbol("l"));
+
+        // Row 3 EN/Avro (no symbol on x, c, v)
+        assertEquals("*", MyKeyboardService.getLetterSymbol("z"));
+        org.junit.Assert.assertNull(MyKeyboardService.getLetterSymbol("x"));
+        org.junit.Assert.assertNull(MyKeyboardService.getLetterSymbol("c"));
+        org.junit.Assert.assertNull(MyKeyboardService.getLetterSymbol("v"));
+        assertEquals(";", MyKeyboardService.getLetterSymbol("b"));
+        assertEquals("!", MyKeyboardService.getLetterSymbol("n"));
+        assertEquals("?", MyKeyboardService.getLetterSymbol("m"));
+
+        // Bangla row positions match Row 2 (0..8) and Row 3 (0, 4..6; skip 1..3)
+        assertEquals("@", MyKeyboardService.getBanglaRowSymbol(2, 0));
+        assertEquals("৳", MyKeyboardService.getBanglaRowSymbol(2, 2));
+        assertEquals(")", MyKeyboardService.getBanglaRowSymbol(2, 8));
+        org.junit.Assert.assertNull(MyKeyboardService.getBanglaRowSymbol(2, 9));
+        assertEquals("*", MyKeyboardService.getBanglaRowSymbol(3, 0));
+        org.junit.Assert.assertNull(MyKeyboardService.getBanglaRowSymbol(3, 1));
+        org.junit.Assert.assertNull(MyKeyboardService.getBanglaRowSymbol(3, 2));
+        org.junit.Assert.assertNull(MyKeyboardService.getBanglaRowSymbol(3, 3));
+        assertEquals(";", MyKeyboardService.getBanglaRowSymbol(3, 4));
+        assertEquals("!", MyKeyboardService.getBanglaRowSymbol(3, 5));
+        assertEquals("?", MyKeyboardService.getBanglaRowSymbol(3, 6));
+        org.junit.Assert.assertNull(MyKeyboardService.getBanglaRowSymbol(3, 7));
+
+        CustomizeActivity activity = Robolectric.buildActivity(CustomizeActivity.class)
+                .create().start().resume().get();
+        android.widget.Switch symSwitch = activity.getWindow().getDecorView()
+                .findViewWithTag("toggle_letter_symbol_switch");
+        assertNotNull(symSwitch);
+        assertTrue(symSwitch.isChecked());
+        symSwitch.performClick();
+        assertFalse(KeyboardPrefs.isLetterSymbolLongPressEnabled(context));
     }
 }

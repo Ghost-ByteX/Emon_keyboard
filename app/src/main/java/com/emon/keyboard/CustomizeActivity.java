@@ -167,6 +167,14 @@ public class CustomizeActivity extends Activity {
                 KeyboardPrefs.isCvxLongPressEnabled(this),
                 "toggle_cvx_long_press_switch", palette,
                 (b, checked) -> KeyboardPrefs.setCvxLongPressEnabled(this, checked));
+        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
+
+        SettingsUiHelper.createSwitchRow(this, feelCard,
+                getString(R.string.setting_letter_symbol_title),
+                getString(R.string.setting_letter_symbol_desc),
+                KeyboardPrefs.isLetterSymbolLongPressEnabled(this),
+                "toggle_letter_symbol_switch", palette,
+                (b, checked) -> KeyboardPrefs.setLetterSymbolLongPressEnabled(this, checked));
 
         content.addView(feelCard);
     }
