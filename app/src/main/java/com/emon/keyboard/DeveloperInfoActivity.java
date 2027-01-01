@@ -41,8 +41,8 @@ public class DeveloperInfoActivity extends Activity {
         SettingsUiHelper.Palette palette = SettingsUiHelper.setupEdgeToEdge(this);
 
         LinearLayout col = new LinearLayout(this);
-        View root = SettingsUiHelper.buildSubPageScaffold(
-                this, getString(R.string.menu_dev_title), palette, col);
+        View root = SettingsUiHelper.buildSubPageScaffoldWithNav(
+                this, getString(R.string.menu_dev_title), palette, col, SettingsUiHelper.NavTab.PROFILE);
 
         // Hero identity card
         LinearLayout heroCard = SettingsUiHelper.createCard(this, palette);

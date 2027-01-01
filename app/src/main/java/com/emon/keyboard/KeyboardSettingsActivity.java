@@ -11,8 +11,6 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -23,11 +21,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Keyboard Settings page:
- * - Height, key gap, font size, key size, bottom padding sliders
- * - Number row toggle, one-hand toggle
- * - Vibration on/off + strength slider, key sound toggle
- * - Suggestions, auto capital, double space period toggles
+ * General Keyboard Settings page (সেটিংস):
+ * - Shortcut card to Customize (sliders & typing toggles)
+ * - One-hand mode toggle, incognito mode toggle, voice language selector
  * - App theme selector (Dark / Light / Auto)
  * - Backup / Restore JSON via SAF (zero storage permission)
  */
@@ -48,127 +44,84 @@ public class KeyboardSettingsActivity extends Activity {
         palette = SettingsUiHelper.setupEdgeToEdge(this);
         LinearLayout content = new LinearLayout(this);
         setContentView(SettingsUiHelper.buildSubPageScaffold(
-                this, getString(R.string.menu_settings_title), palette, content));
+                this, getString(R.string.home_grid_settings), palette, content));
 
-        // Layout & Size Card
-        LinearLayout sizeCard = SettingsUiHelper.createCard(this, palette);
-        final TextView tvHeightVal = new TextView(this);
-        final SeekBar sbHeight = SettingsUiHelper.createSliderRow(
-                this, sizeCard, getString(R.string.setting_height_title), tvHeightVal,
-                KeyboardPrefs.MIN_HEIGHT_PERCENT, KeyboardPrefs.MAX_HEIGHT_PERCENT,
-                KeyboardPrefs.getHeightPercent(this), "%", palette,
-                val -> KeyboardPrefs.setHeightPercent(this, val));
+        // Shortcut card to Customize page
+        LinearLayout customRow = SettingsUiHelper.createCard(this, palette);
+        customRow.setOrientation(LinearLayout.HORIZONTAL);
+        customRow.setGravity(Gravity.CENTER_VERTICAL);
+        customRow.setClickable(true);
+        customRow.setFocusable(true);
+        customRow.setBackground(SettingsUiHelper.createRipple(
+                palette.card, Color.TRANSPARENT, SettingsUiHelper.dp(this, 16), palette));
+        customRow.setOnClickListener(v -> startActivity(new Intent(this, CustomizeActivity.class)));
 
-        final TextView tvGapVal = new TextView(this);
-        final SeekBar sbGap = SettingsUiHelper.createSliderRow(
-                this, sizeCard, getString(R.string.setting_key_gap_title), tvGapVal,
-                KeyboardPrefs.MIN_KEY_GAP_DP, KeyboardPrefs.MAX_KEY_GAP_DP,
-                KeyboardPrefs.getKeyGapDp(this), "dp", palette,
-                val -> KeyboardPrefs.setKeyGapDp(this, val));
+        TextView cIcon = new TextView(this);
+        cIcon.setText("🎛️");
+        cIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        cIcon.setGravity(Gravity.CENTER);
+        cIcon.setBackground(SettingsUiHelper.createRounded(
+                KeyboardTheme.applyOpacity(palette.teal, 16), Color.TRANSPARENT, SettingsUiHelper.dp(this, 12)));
+        LinearLayout.LayoutParams cIconLp = new LinearLayout.LayoutParams(
+                SettingsUiHelper.dp(this, 42), SettingsUiHelper.dp(this, 42));
+        cIconLp.setMargins(0, 0, SettingsUiHelper.dp(this, 12), 0);
+        customRow.addView(cIcon, cIconLp);
 
-        final TextView tvFontVal = new TextView(this);
-        final SeekBar sbFont = SettingsUiHelper.createSliderRow(
-                this, sizeCard, getString(R.string.setting_font_size_title), tvFontVal,
-                KeyboardPrefs.MIN_FONT_SIZE_SP, KeyboardPrefs.MAX_FONT_SIZE_SP,
-                KeyboardPrefs.getFontSizeSp(this), "sp", palette,
-                val -> KeyboardPrefs.setFontSizeSp(this, val));
+        LinearLayout cText = new LinearLayout(this);
+        cText.setOrientation(LinearLayout.VERTICAL);
+        TextView cTitle = new TextView(this);
+        cTitle.setText(R.string.customize_screen_title);
+        cTitle.setTextColor(palette.textPrimary);
+        cTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        cTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        cText.addView(cTitle);
+        TextView cSub = new TextView(this);
+        cSub.setText(R.string.customize_shortcut_sub);
+        cSub.setTextColor(palette.textSecondary);
+        cSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        cText.addView(cSub);
+        customRow.addView(cText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        final TextView tvKeySizeVal = new TextView(this);
-        final SeekBar sbKeySize = SettingsUiHelper.createSliderRow(
-                this, sizeCard, getString(R.string.setting_key_size_title), tvKeySizeVal,
-                KeyboardPrefs.MIN_KEY_SIZE_PERCENT, KeyboardPrefs.MAX_KEY_SIZE_PERCENT,
-                KeyboardPrefs.getKeySizePercent(this), "%", palette,
-                val -> KeyboardPrefs.setKeySizePercent(this, val));
+        TextView arrow = new TextView(this);
+        arrow.setText("›");
+        arrow.setTextColor(palette.textSecondary);
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        customRow.addView(arrow);
+        content.addView(customRow);
 
-        final TextView tvPadVal = new TextView(this);
-        final SeekBar sbPad = SettingsUiHelper.createSliderRow(
-                this, sizeCard, getString(R.string.setting_bottom_padding_title), tvPadVal,
-                KeyboardPrefs.MIN_BOTTOM_PADDING_DP, KeyboardPrefs.MAX_BOTTOM_PADDING_DP,
-                KeyboardPrefs.getBottomPaddingDp(this), "dp", palette,
-                val -> KeyboardPrefs.setBottomPaddingDp(this, val));
-
-        Button btnReset = SettingsUiHelper.createSecondaryButton(
-                this, getString(R.string.btn_reset_size), palette);
-        LinearLayout.LayoutParams rstLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rstLp.gravity = Gravity.END;
-        rstLp.setMargins(0, SettingsUiHelper.dp(this, 8), 0, 0);
-        btnReset.setOnClickListener(v -> {
-            KeyboardPrefs.resetSizeDefaults(this);
-            sbHeight.setProgress(KeyboardPrefs.DEFAULT_HEIGHT_PERCENT - KeyboardPrefs.MIN_HEIGHT_PERCENT);
-            sbGap.setProgress(KeyboardPrefs.DEFAULT_KEY_GAP_DP - KeyboardPrefs.MIN_KEY_GAP_DP);
-            sbFont.setProgress(KeyboardPrefs.DEFAULT_FONT_SIZE_SP - KeyboardPrefs.MIN_FONT_SIZE_SP);
-            sbKeySize.setProgress(KeyboardPrefs.DEFAULT_KEY_SIZE_PERCENT - KeyboardPrefs.MIN_KEY_SIZE_PERCENT);
-            sbPad.setProgress(KeyboardPrefs.DEFAULT_BOTTOM_PADDING_DP - KeyboardPrefs.MIN_BOTTOM_PADDING_DP);
-        });
-        sizeCard.addView(btnReset, rstLp);
-        content.addView(sizeCard);
-
-        // Typing & Feedback Card
-        LinearLayout feelCard = SettingsUiHelper.createCard(this, palette);
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_number_row_title),
-                getString(R.string.setting_number_row_desc),
-                KeyboardPrefs.isShowNumberRow(this),
-                "toggle_number_row_switch", palette,
-                (b, checked) -> KeyboardPrefs.setShowNumberRow(this, checked));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
-
-        SettingsUiHelper.createSwitchRow(this, feelCard,
+        // Modes & Privacy card
+        LinearLayout modesCard = SettingsUiHelper.createCard(this, palette);
+        SettingsUiHelper.createSwitchRow(this, modesCard,
                 getString(R.string.setting_one_hand_title),
                 getString(R.string.setting_one_hand_desc),
                 KeyboardPrefs.isOneHandEnabled(this),
                 "toggle_one_hand_switch", palette,
                 (b, checked) -> KeyboardPrefs.setOneHandEnabled(this, checked));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
+        modesCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
 
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_haptic_title),
-                getString(R.string.setting_haptic_desc),
-                KeyboardPrefs.isHapticEnabled(this),
-                "toggle_haptic_switch", palette,
-                (b, checked) -> KeyboardPrefs.setHapticEnabled(this, checked));
+        SettingsUiHelper.createSwitchRow(this, modesCard,
+                getString(R.string.setting_incognito_title),
+                getString(R.string.setting_incognito_desc),
+                KeyboardPrefs.isIncognitoEnabled(this),
+                "toggle_incognito_switch", palette,
+                (b, checked) -> KeyboardPrefs.setIncognitoEnabled(this, checked));
+        modesCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
 
-        TextView tvVibStrength = new TextView(this);
-        SettingsUiHelper.createSliderRow(this, feelCard,
-                getString(R.string.setting_vibration_strength_title), tvVibStrength,
-                KeyboardPrefs.MIN_VIBRATION_STRENGTH, KeyboardPrefs.MAX_VIBRATION_STRENGTH,
-                KeyboardPrefs.getVibrationStrength(this), "%", palette,
-                val -> KeyboardPrefs.setVibrationStrength(this, val));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
+        TextView tvVoiceTitle = new TextView(this);
+        tvVoiceTitle.setText(R.string.setting_voice_lang_title);
+        tvVoiceTitle.setTextColor(palette.textPrimary);
+        tvVoiceTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvVoiceTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVoiceTitle.setPadding(0, SettingsUiHelper.dp(this, 4), 0, SettingsUiHelper.dp(this, 10));
+        modesCard.addView(tvVoiceTitle);
 
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_sound_title),
-                getString(R.string.setting_sound_desc),
-                KeyboardPrefs.isSoundEnabled(this),
-                "toggle_sound_switch", palette,
-                (b, checked) -> KeyboardPrefs.setSoundEnabled(this, checked));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
-
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_suggestions_title),
-                getString(R.string.setting_suggestions_desc),
-                KeyboardPrefs.isSuggestionsEnabled(this),
-                "toggle_suggestions_switch", palette,
-                (b, checked) -> KeyboardPrefs.setSuggestionsEnabled(this, checked));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
-
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_auto_cap_title),
-                getString(R.string.setting_auto_cap_desc),
-                KeyboardPrefs.isAutoCapitalEnabled(this),
-                "toggle_auto_cap_switch", palette,
-                (b, checked) -> KeyboardPrefs.setAutoCapitalEnabled(this, checked));
-        feelCard.addView(SettingsUiHelper.createDivider(this, palette, 8, 8));
-
-        SettingsUiHelper.createSwitchRow(this, feelCard,
-                getString(R.string.setting_double_space_title),
-                getString(R.string.setting_double_space_desc),
-                KeyboardPrefs.isDoubleSpacePeriodEnabled(this),
-                "toggle_double_space_switch", palette,
-                (b, checked) -> KeyboardPrefs.setDoubleSpacePeriodEnabled(this, checked));
-
-        content.addView(feelCard);
+        LinearLayout voiceRow = new LinearLayout(this);
+        voiceRow.setOrientation(LinearLayout.HORIZONTAL);
+        String activeVoice = KeyboardPrefs.getVoiceLanguage(this);
+        addVoicePill(voiceRow, "বাংলা", KeyboardPrefs.VOICE_LANG_BN, activeVoice);
+        addVoicePill(voiceRow, "English", KeyboardPrefs.VOICE_LANG_EN, activeVoice);
+        modesCard.addView(voiceRow);
+        content.addView(modesCard);
 
         // App Theme (Dark / Light / Auto) Card
         LinearLayout themeModeCard = SettingsUiHelper.createCard(this, palette);
@@ -224,6 +177,27 @@ public class KeyboardSettingsActivity extends Activity {
         content.addView(backupCard);
     }
 
+    private void addVoicePill(LinearLayout row, String label, String lang, String activeLang) {
+        boolean active = lang.equals(activeLang);
+        TextView pill = new TextView(this);
+        pill.setText(label);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        pill.setTypeface(Typeface.DEFAULT_BOLD);
+        pill.setGravity(Gravity.CENTER);
+        pill.setMinimumHeight(SettingsUiHelper.dp(this, 44));
+        pill.setTextColor(active ? Color.WHITE : palette.textPrimary);
+        pill.setBackground(SettingsUiHelper.createRipple(
+                active ? palette.teal : palette.cardElevated, Color.TRANSPARENT,
+                SettingsUiHelper.dp(this, 12), palette));
+        pill.setOnClickListener(v -> {
+            KeyboardPrefs.setVoiceLanguage(this, lang);
+            buildUi();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, SettingsUiHelper.dp(this, 44), 1f);
+        lp.setMargins(SettingsUiHelper.dp(this, 3), 0, SettingsUiHelper.dp(this, 3), 0);
+        row.addView(pill, lp);
+    }
+
     private void addThemeModePill(LinearLayout row, String label, String mode, String activeMode) {
         boolean active = mode.equals(activeMode);
         TextView pill = new TextView(this);
@@ -232,7 +206,7 @@ public class KeyboardSettingsActivity extends Activity {
         pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         pill.setTypeface(Typeface.DEFAULT_BOLD);
         pill.setGravity(Gravity.CENTER);
-        pill.setMinimumHeight(SettingsUiHelper.dp(this, 42));
+        pill.setMinimumHeight(SettingsUiHelper.dp(this, 44));
         pill.setTextColor(active ? Color.WHITE : palette.textPrimary);
         pill.setBackground(SettingsUiHelper.createRipple(
                 active ? palette.teal : palette.cardElevated, Color.TRANSPARENT,
@@ -241,7 +215,7 @@ public class KeyboardSettingsActivity extends Activity {
             KeyboardPrefs.setAppThemeMode(this, mode);
             buildUi();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, SettingsUiHelper.dp(this, 42), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, SettingsUiHelper.dp(this, 44), 1f);
         lp.setMargins(SettingsUiHelper.dp(this, 3), 0, SettingsUiHelper.dp(this, 3), 0);
         row.addView(pill, lp);
     }

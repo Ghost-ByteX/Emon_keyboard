@@ -28,6 +28,8 @@ import android.view.SoundEffectConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -80,6 +82,11 @@ public class MyKeyboardService extends InputMethodService {
     private static final long MODE_FADE_MS = 120L;
     private static final long SUGGESTION_FADE_MS = 100L;
     private static final long KEY_GLOW_DURATION_MS = 70L;
+    private static final long CVX_LONG_PRESS_MS = 500L;
+    private static final long VOLUME_CURSOR_INITIAL_DELAY_MS = 350L;
+    private static final long VOLUME_CURSOR_NORMAL_INTERVAL_MS = 90L;
+    private static final long VOLUME_CURSOR_FAST_THRESHOLD_MS = 1000L;
+    private static final long VOLUME_CURSOR_FAST_INTERVAL_MS = 40L;
 
     private static volatile WeakReference<MyKeyboardService> activeServiceRef;
 
@@ -100,6 +107,8 @@ public class MyKeyboardService extends InputMethodService {
     private boolean suggestionsEnabled = KeyboardPrefs.DEFAULT_SUGGESTIONS_ENABLED;
     private boolean autoCapitalEnabled = KeyboardPrefs.DEFAULT_AUTO_CAPITAL_ENABLED;
     private boolean doubleSpacePeriodEnabled = KeyboardPrefs.DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED;
+    private boolean volumeCursorEnabled = KeyboardPrefs.DEFAULT_VOLUME_CURSOR_ENABLED;
+    private boolean cvxLongPressEnabled = KeyboardPrefs.DEFAULT_CVX_LONG_PRESS_ENABLED;
     private boolean incognitoEnabled = false;
     private boolean showNumberRow = KeyboardPrefs.DEFAULT_SHOW_NUMBER_ROW;
     private boolean oneHandEnabled = false;
@@ -130,6 +139,9 @@ public class MyKeyboardService extends InputMethodService {
     private boolean keyLongPressTriggered = false;
     private Runnable pendingKeyLongPress;
     private Runnable pendingSpaceHold;
+    private boolean volumeCursorRepeating = false;
+    private int volumeCursorDirection = 0;
+    private long volumeCursorDownTimeMs = 0L;
 
     private Vibrator vibrator;
     private AudioManager audioManager;
@@ -200,10 +212,18 @@ public class MyKeyboardService extends InputMethodService {
                         || KeyboardPrefs.KEY_SOUND_ENABLED.equals(key)
                         || KeyboardPrefs.KEY_AUTO_CAPITAL_ENABLED.equals(key)
                         || KeyboardPrefs.KEY_DOUBLE_SPACE_PERIOD_ENABLED.equals(key)
+                        || KeyboardPrefs.KEY_VOLUME_CURSOR_ENABLED.equals(key)
                         || KeyboardPrefs.KEY_INCOGNITO_ENABLED.equals(key)) {
                     repeatHandler.post(() -> {
                         loadTypingFeelPrefs();
                         updateToolbarState();
+                    });
+                } else if (KeyboardPrefs.KEY_CVX_LONG_PRESS_ENABLED.equals(key)) {
+                    repeatHandler.post(() -> {
+                        loadTypingFeelPrefs();
+                        if (rootContainer != null) {
+                            rebuildKeyboardBody();
+                        }
                     });
                 } else if (KeyboardPrefs.KEY_SUGGESTIONS_ENABLED.equals(key)) {
                     repeatHandler.post(() -> {
@@ -235,6 +255,18 @@ public class MyKeyboardService extends InputMethodService {
                     });
                 }
             };
+
+    private final Runnable volumeCursorRepeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!volumeCursorRepeating || volumeCursorDirection == 0) {
+                return;
+            }
+            moveCursorFromVolume(volumeCursorDirection);
+            long heldMs = System.currentTimeMillis() - volumeCursorDownTimeMs;
+            repeatHandler.postDelayed(this, volumeRepeatIntervalMs(heldMs));
+        }
+    };
 
     private final Runnable backspaceRepeatRunnable = new Runnable() {
         @Override
@@ -326,6 +358,37 @@ public class MyKeyboardService extends InputMethodService {
         return mode == Mode.EN ? ". " : "। ";
     }
 
+    public static int cursorDirectionForVolumeKey(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+            return 1;
+        } else if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            return -1;
+        }
+        return 0;
+    }
+
+    public static long volumeRepeatIntervalMs(long heldMs) {
+        return heldMs >= VOLUME_CURSOR_FAST_THRESHOLD_MS
+                ? VOLUME_CURSOR_FAST_INTERVAL_MS
+                : VOLUME_CURSOR_NORMAL_INTERVAL_MS;
+    }
+
+    public static String getCvxHintLabel(String keyLower) {
+        if (keyLower == null) {
+            return null;
+        }
+        switch (keyLower.toLowerCase(java.util.Locale.US)) {
+            case "c":
+                return "C";
+            case "v":
+                return "V";
+            case "x":
+                return "X";
+            default:
+                return null;
+        }
+    }
+
     private void cancelPendingKeyLongPress() {
         if (pendingKeyLongPress != null) {
             repeatHandler.removeCallbacks(pendingKeyLongPress);
@@ -395,6 +458,10 @@ public class MyKeyboardService extends InputMethodService {
         dismissKeyPopup();
         dismissStripPopup();
         stopBackspaceRepeat();
+        stopVolumeCursorRepeat();
+        if (emojiPanelView != null) {
+            emojiPanelView.dismissSkinTonePopup();
+        }
         super.onDestroy();
     }
 
@@ -405,6 +472,8 @@ public class MyKeyboardService extends InputMethodService {
         suggestionsEnabled = KeyboardPrefs.isSuggestionsEnabled(this);
         autoCapitalEnabled = KeyboardPrefs.isAutoCapitalEnabled(this);
         doubleSpacePeriodEnabled = KeyboardPrefs.isDoubleSpacePeriodEnabled(this);
+        volumeCursorEnabled = KeyboardPrefs.isVolumeCursorEnabled(this);
+        cvxLongPressEnabled = KeyboardPrefs.isCvxLongPressEnabled(this);
         incognitoEnabled = KeyboardPrefs.isIncognitoEnabled(this);
     }
 
@@ -899,7 +968,42 @@ public class MyKeyboardService extends InputMethodService {
         dismissKeyPopup();
         dismissStripPopup();
         stopBackspaceRepeat();
+        stopVolumeCursorRepeat();
+        if (emojiPanelView != null) {
+            emojiPanelView.dismissSkinTonePopup();
+        }
         commitPendingAvro();
+    }
+
+    @Override
+    public void onWindowHidden() {
+        super.onWindowHidden();
+        stopVolumeCursorRepeat();
+        if (emojiPanelView != null) {
+            emojiPanelView.dismissSkinTonePopup();
+        }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        int dir = cursorDirectionForVolumeKey(keyCode);
+        if (dir != 0 && volumeCursorEnabled && isInputViewShown()) {
+            if (event == null || event.getRepeatCount() == 0) {
+                startVolumeCursorRepeat(dir);
+            }
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        int dir = cursorDirectionForVolumeKey(keyCode);
+        if (dir != 0 && (volumeCursorRepeating || (volumeCursorEnabled && isInputViewShown()))) {
+            stopVolumeCursorRepeat();
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
     }
 
     @Override
@@ -2211,17 +2315,27 @@ public class MyKeyboardService extends InputMethodService {
             String upperStr = (upperKeys != null && i < upperKeys.length) ? upperKeys[i] : lower;
             String display = upper ? upperStr : lower;
 
-            TextView keyBtn = createKeyButtonPx(display, hPx, keySp,
-                    activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
-            lp.setMargins(hGapPx(), 0, hGapPx(), 0);
-            keyBtn.setLayoutParams(lp);
+            String cvxHint = (!isSymbolsPanel && cvxLongPressEnabled && (currentMode == Mode.EN || isAvro))
+                    ? getCvxHintLabel(lower)
+                    : null;
+            if (cvxHint != null) {
+                FrameLayout cvxKey = createCvxShortcutKeyView(display, lower, upperStr, cvxHint, hPx, keySp, upperKeys != null, isAvro);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                row.addView(cvxKey, lp);
+            } else {
+                TextView keyBtn = createKeyButtonPx(display, hPx, keySp,
+                        activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, activeTheme.keyTextColor);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, hPx, 1f);
+                lp.setMargins(hGapPx(), 0, hGapPx(), 0);
+                keyBtn.setLayoutParams(lp);
 
-            if (upperKeys != null) {
-                activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                if (upperKeys != null) {
+                    activeLetterSlots.add(new KeySlot(keyBtn, lower, upperStr));
+                }
+                attachSmoothCharKeyTouch(keyBtn, isAvro);
+                row.addView(keyBtn);
             }
-            attachSmoothCharKeyTouch(keyBtn, isAvro);
-            row.addView(keyBtn);
         }
 
         // Wider Backspace key with crisp white outline vector icon
@@ -2689,6 +2803,216 @@ public class MyKeyboardService extends InputMethodService {
         int keyCode = direction > 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+    }
+
+    private void startVolumeCursorRepeat(int direction) {
+        stopVolumeCursorRepeat();
+        volumeCursorRepeating = true;
+        volumeCursorDirection = direction;
+        volumeCursorDownTimeMs = System.currentTimeMillis();
+        moveCursorFromVolume(direction);
+        repeatHandler.postDelayed(volumeCursorRepeatRunnable, VOLUME_CURSOR_INITIAL_DELAY_MS);
+    }
+
+    private void stopVolumeCursorRepeat() {
+        volumeCursorRepeating = false;
+        volumeCursorDirection = 0;
+        repeatHandler.removeCallbacks(volumeCursorRepeatRunnable);
+    }
+
+    private void moveCursorFromVolume(int direction) {
+        commitPendingAvro();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) {
+            return;
+        }
+        ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+        if (et != null && et.selectionStart >= 0 && et.selectionEnd >= 0
+                && et.selectionStart != et.selectionEnd) {
+            int collapsePos = direction > 0
+                    ? Math.max(et.selectionStart, et.selectionEnd)
+                    : Math.min(et.selectionStart, et.selectionEnd);
+            ic.setSelection(collapsePos, collapsePos);
+            return;
+        }
+        moveCursor(direction);
+    }
+
+    private FrameLayout createCvxShortcutKeyView(String display, String lower, String upperStr,
+                                                 String hintLabel, int hPx, float keySp,
+                                                 boolean trackCase, boolean isAvro) {
+        FrameLayout container = new FrameLayout(this);
+        container.setTag("cvx_key_" + lower);
+        container.setClickable(true);
+        container.setFocusable(true);
+        container.setElevation(dp(1));
+        container.setBackground(createKeyDrawable(
+                activeTheme.keyNormalColor, activeTheme.keyNormalPressedColor, dp(cornerRadiusDp)));
+
+        TextView tvPrimary = new TextView(this);
+        tvPrimary.setText(display);
+        tvPrimary.setTextColor(activeTheme.keyTextColor);
+        tvPrimary.setTextSize(TypedValue.COMPLEX_UNIT_SP, keySp);
+        tvPrimary.setTypeface(Typeface.DEFAULT);
+        tvPrimary.setGravity(Gravity.CENTER);
+        tvPrimary.setIncludeFontPadding(false);
+        container.addView(tvPrimary, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView tvHint = new TextView(this);
+        tvHint.setTag("cvx_hint_" + lower);
+        tvHint.setText(hintLabel);
+        tvHint.setTextColor(KeyboardTheme.applyOpacity(activeTheme.accentColor, 50));
+        tvHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+        tvHint.setTypeface(Typeface.DEFAULT_BOLD);
+        tvHint.setIncludeFontPadding(false);
+        tvHint.setPadding(0, dp(2), dp(4), 0);
+        container.addView(tvHint, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.END));
+
+        if (trackCase) {
+            activeLetterSlots.add(new KeySlot(tvPrimary, lower, upperStr));
+        }
+
+        container.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    cancelPendingKeyLongPress();
+                    keyLongPressTriggered = false;
+                    animateKeyDown(v);
+                    performTapHaptic(v);
+                    showKeyPopup(v, tvPrimary.getText().toString());
+                    final String actionKey = lower;
+                    pendingKeyLongPress = () -> {
+                        keyLongPressTriggered = true;
+                        dismissKeyPopup();
+                        performCvxShortcut(actionKey);
+                    };
+                    repeatHandler.postDelayed(pendingKeyLongPress, CVX_LONG_PRESS_MS);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    boolean handledLong = keyLongPressTriggered;
+                    cancelPendingKeyLongPress();
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    if (!handledLong) {
+                        onCharacterKeyPressed(tvPrimary.getText().toString(), isAvro);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    cancelPendingKeyLongPress();
+                    animateKeyUp(v);
+                    dismissKeyPopup();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        return container;
+    }
+
+    private void performCvxShortcut(String keyLower) {
+        commitPendingAvro();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || keyLower == null) {
+            return;
+        }
+        if (rootContainer != null) {
+            performTapHaptic(rootContainer);
+        }
+        switch (keyLower) {
+            case "c": {
+                CharSequence selected = ic.getSelectedText(0);
+                String copiedText = selected != null ? selected.toString() : "";
+                if (copiedText.isEmpty()) {
+                    ic.performContextMenuAction(android.R.id.selectAll);
+                    ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+                    if (et != null && et.text != null) {
+                        copiedText = et.text.toString();
+                    }
+                }
+                ic.performContextMenuAction(android.R.id.copy);
+                if (!copiedText.isEmpty()) {
+                    setSystemClipboardAndHistory(copiedText);
+                }
+                Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show();
+                break;
+            }
+            case "v": {
+                String clipText = readSystemClipboardText();
+                if (clipText == null || clipText.isEmpty()) {
+                    Toast.makeText(this, R.string.toast_clipboard_empty, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                ic.commitText(clipText, 1);
+                if (!incognitoEnabled && !isPasswordField) {
+                    KeyboardPrefs.addClipboardText(this, clipText);
+                }
+                break;
+            }
+            case "x": {
+                CharSequence selected = ic.getSelectedText(0);
+                String cutText = selected != null ? selected.toString() : "";
+                boolean hadSelection = !cutText.isEmpty();
+                if (!hadSelection) {
+                    ic.performContextMenuAction(android.R.id.selectAll);
+                    ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+                    if (et != null && et.text != null) {
+                        cutText = et.text.toString();
+                    }
+                }
+                if (!cutText.isEmpty()) {
+                    setSystemClipboardAndHistory(cutText);
+                }
+                ic.performContextMenuAction(android.R.id.cut);
+                if (!hadSelection && !cutText.isEmpty()) {
+                    ExtractedText after = ic.getExtractedText(new ExtractedTextRequest(), 0);
+                    if (after != null && after.text != null && after.text.length() > 0) {
+                        int len = after.text.length();
+                        ic.setSelection(len, len);
+                        ic.deleteSurroundingText(len, 0);
+                    }
+                }
+                Toast.makeText(this, R.string.toast_cut, Toast.LENGTH_SHORT).show();
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    private void setSystemClipboardAndHistory(String text) {
+        if (clipboardManager != null) {
+            try {
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("EMON", text));
+            } catch (Exception ignored) {
+            }
+        }
+        if (!incognitoEnabled && !isPasswordField) {
+            KeyboardPrefs.addClipboardText(this, text);
+        }
+    }
+
+    private String readSystemClipboardText() {
+        if (clipboardManager == null) {
+            return null;
+        }
+        try {
+            if (!clipboardManager.hasPrimaryClip()) {
+                return null;
+            }
+            ClipData clip = clipboardManager.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                return null;
+            }
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            return text != null ? text.toString() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void animateKeyDown(View v) {

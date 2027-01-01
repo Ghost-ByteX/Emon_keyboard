@@ -171,6 +171,40 @@ public class AvroParserTest {
     }
 
     @Test
+    public void convertsStandaloneWAndOLockingRulesAccurately() {
+        // Standalone w = ও, w after consonant = ব-ফলা
+        assertEquals("ও", AvroParser.parse("w"));
+        assertEquals("ও", AvroParser.parse("W"));
+        assertEquals("ওআ", AvroParser.parse("wa"));
+        assertEquals("বিশ্ব", AvroParser.parse("biSwo"));
+        assertEquals("স্বাগতম", AvroParser.parse("swagotom"));
+
+        // o after consonant = inherent অ, locks syllable so next vowel is full letter
+        assertEquals("ক", AvroParser.parse("ko"));
+        assertEquals("কা", AvroParser.parse("ka"));
+        assertEquals("কআ", AvroParser.parse("koa"));
+        assertEquals("কই", AvroParser.parse("koi"));
+        assertEquals("কএ", AvroParser.parse("koe"));
+        assertEquals("কও", AvroParser.parse("kow"));
+        assertEquals("কও", AvroParser.parse("koO"));
+        assertEquals("কঈ", AvroParser.parse("koI"));
+        assertEquals("কউ", AvroParser.parse("kou"));
+        assertEquals("কঊ", AvroParser.parse("koU"));
+        assertEquals("কঐ", AvroParser.parse("koOI"));
+        assertEquals("কঔ", AvroParser.parse("koOU"));
+        assertEquals("কঋ", AvroParser.parse("korri"));
+        assertEquals("ভাল", AvroParser.parse("bhalo"));
+        assertEquals("ভালো", AvroParser.parse("bhalO"));
+
+        // Exact user check words
+        assertEquals("আমি", AvroParser.parse("ami"));
+        assertEquals("বাংলা", AvroParser.parse("bangla"));
+        assertEquals("ঠাণ্ডা", AvroParser.parse("ThaNDa"));
+        assertEquals("কর্ম", AvroParser.parse("kormo"));
+        assertEquals("ব্যস্ত", AvroParser.parse("byosto"));
+    }
+
+    @Test
     public void neverLeavesImplicitTrailingHasant() {
         String[] inputs = {"k", "b", "m", "t", "k ", "k.", "k?", "k`", "bon", "bang", "emon", "am", "tum", "rr"};
         for (String in : inputs) {

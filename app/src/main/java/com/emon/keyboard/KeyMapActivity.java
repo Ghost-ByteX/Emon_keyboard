@@ -1,7 +1,6 @@
 package com.emon.keyboard;
 
 import android.app.Activity;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.TypedValue;
@@ -11,13 +10,17 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Full exact Avro phonetic key-map chart with:
+ * Tutorial & full exact Avro phonetic key-map chart page:
  * - Test typing box on top
+ * - Quick typing tips card
+ * - Important o & w rules card
  * - Case-SENSITIVE keys highlighted in ORANGE
  * - Case-INSENSITIVE keys highlighted in GREEN
- * - Special rules including w=ব-ফলা (biSwo=বিশ্ব)
+ * - Fixed Bottom Navigation Bar (টিউটোরিয়াল tab active)
  */
 public class KeyMapActivity extends Activity {
+
+    private String renderedThemeMode = "";
 
     private static final class MapEntry {
         final String key;
@@ -32,7 +35,7 @@ public class KeyMapActivity extends Activity {
     }
 
     private static final MapEntry[] VOWELS = {
-            new MapEntry("o", "অ", false),
+            new MapEntry("o", "অ (লক)", false),
             new MapEntry("a", "আ / া", false),
             new MapEntry("i", "ই / ি", false),
             new MapEntry("I", "ঈ / ী", true),
@@ -90,7 +93,7 @@ public class KeyMapActivity extends Activity {
     };
 
     private static final MapEntry[] SPECIALS = {
-            new MapEntry("w", "ব-ফলা (biSwo = বিশ্ব)", false),
+            new MapEntry("w", "আলাদা = ও; ব্যঞ্জনের পর = ব-ফলা (biSwo = বিশ্ব)", false),
             new MapEntry("y / Z", "য-ফলা (byay = ব্যয়)", false),
             new MapEntry("r", "র-ফলা (pro = প্র)", false),
             new MapEntry("rr", "রেফ (kormo = কর্ম)", false)
@@ -112,15 +115,46 @@ public class KeyMapActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!KeyboardPrefs.getAppThemeMode(this).equals(renderedThemeMode)) {
+            buildUi();
+        }
+    }
+
+    private void buildUi() {
+        renderedThemeMode = KeyboardPrefs.getAppThemeMode(this);
         SettingsUiHelper.Palette p = SettingsUiHelper.setupEdgeToEdge(this);
         LinearLayout content = new LinearLayout(this);
-        setContentView(SettingsUiHelper.buildSubPageScaffold(
-                this, getString(R.string.menu_keymap_title), p, content));
+        setContentView(SettingsUiHelper.buildSubPageScaffoldWithNav(
+                this, getString(R.string.tutorial_screen_title), p, content, SettingsUiHelper.NavTab.TUTORIAL));
 
-        // Test typing box on top
+        // 1. Test typing box on top
         content.addView(SettingsUiHelper.createTestTypingCard(this, p, null));
 
-        // Legend card
+        // 2. Quick typing tips card
+        LinearLayout tipsCard = SettingsUiHelper.createCard(this, p);
+        TextView tvTipsTitle = new TextView(this);
+        tvTipsTitle.setText(R.string.tutorial_tips_title);
+        tvTipsTitle.setTextColor(p.tealBright);
+        tvTipsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvTipsTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tipsCard.addView(tvTipsTitle);
+
+        TextView tvTipsBody = new TextView(this);
+        tvTipsBody.setText(R.string.tutorial_tips_body);
+        tvTipsBody.setTextColor(p.textPrimary);
+        tvTipsBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvTipsBody.setLineSpacing(SettingsUiHelper.dp(this, 4), 1f);
+        tvTipsBody.setPadding(0, SettingsUiHelper.dp(this, 6), 0, 0);
+        tipsCard.addView(tvTipsBody);
+        content.addView(tipsCard);
+
+        // 3. Legend card
         LinearLayout legendCard = SettingsUiHelper.createCard(this, p);
         TextView sensitive = new TextView(this);
         sensitive.setText("● " + getString(R.string.keymap_legend_sensitive));
@@ -141,6 +175,25 @@ public class KeyMapActivity extends Activity {
         addSectionCard(content, getString(R.string.keymap_vowels_title), VOWELS, p, 3);
         addSectionCard(content, getString(R.string.keymap_consonants_title), CONSONANTS, p, 3);
         addSectionCard(content, getString(R.string.keymap_special_title), SPECIALS, p, 1);
+
+        // 4. Dedicated o & w rules card below
+        LinearLayout owCard = SettingsUiHelper.createCard(this, p);
+        TextView tvOwTitle = new TextView(this);
+        tvOwTitle.setText(R.string.keymap_ow_rules_title);
+        tvOwTitle.setTextColor(p.orange);
+        tvOwTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvOwTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        owCard.addView(tvOwTitle);
+
+        TextView tvOwBody = new TextView(this);
+        tvOwBody.setText(R.string.keymap_ow_rules_body);
+        tvOwBody.setTextColor(p.textPrimary);
+        tvOwBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvOwBody.setLineSpacing(SettingsUiHelper.dp(this, 5), 1f);
+        tvOwBody.setPadding(0, SettingsUiHelper.dp(this, 6), 0, 0);
+        owCard.addView(tvOwBody);
+        content.addView(owCard);
+
         addSectionCard(content, getString(R.string.keymap_conjuncts_title), CONJUNCTS, p, 2);
     }
 

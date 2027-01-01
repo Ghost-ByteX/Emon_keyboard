@@ -38,7 +38,7 @@ public class BigUpdateTest {
 
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
-        assertEquals(27, BuildConfig.VERSION_CODE);
+        assertEquals(31, BuildConfig.VERSION_CODE);
         assertEquals("2.0", BuildConfig.VERSION_NAME);
     }
 
@@ -129,6 +129,8 @@ public class BigUpdateTest {
         KeyboardPrefs.setVibrationStrength(context, 75);
         KeyboardPrefs.setSoundEnabled(context, true);
         KeyboardPrefs.setShowNumberRow(context, false);
+        KeyboardPrefs.setVolumeCursorEnabled(context, false);
+        KeyboardPrefs.setCvxLongPressEnabled(context, false);
         KeyboardPrefs.setAppThemeMode(context, KeyboardPrefs.APP_THEME_LIGHT);
         KeyboardPrefs.addClipboardText(context, "important pinned note");
         KeyboardPrefs.togglePinClipboardItem(context, "important pinned note");
@@ -152,6 +154,8 @@ public class BigUpdateTest {
         assertEquals(75, KeyboardPrefs.getVibrationStrength(context));
         assertTrue(KeyboardPrefs.isSoundEnabled(context));
         assertFalse(KeyboardPrefs.isShowNumberRow(context));
+        assertFalse(KeyboardPrefs.isVolumeCursorEnabled(context));
+        assertFalse(KeyboardPrefs.isCvxLongPressEnabled(context));
         assertEquals(KeyboardPrefs.APP_THEME_LIGHT, KeyboardPrefs.getAppThemeMode(context));
         assertEquals(1, KeyboardPrefs.getLearnedWords(context).size());
         assertEquals("রাহিম", KeyboardPrefs.getLearnedWords(context).get(0).word);
@@ -164,36 +168,54 @@ public class BigUpdateTest {
     }
 
     @Test
-    public void mainActivityHomeHasStatusCardTestBoxAndAllEightMenuCards() {
+    public void mainActivityHomeHasBannerFloatingCardGridBigCardsAndBottomNav() {
+        KeyboardPrefs.setSetupDone(context, true);
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().start().resume().get();
         View decor = activity.getWindow().getDecorView();
 
+        assertNotNull(decor.findViewWithTag("home_hero_banner"));
+        android.widget.ImageView bannerImg = decor.findViewWithTag("home_banner_image");
+        assertNotNull(bannerImg);
+        assertEquals(android.widget.ImageView.ScaleType.FIT_CENTER, bannerImg.getScaleType());
         TextView versionBadge = decor.findViewWithTag("hero_version_badge");
         assertNotNull(versionBadge);
         assertTrue(versionBadge.getText().toString().contains("2.0"));
 
+        // Floating card
         assertNotNull(decor.findViewWithTag("status_card"));
-        assertNotNull(decor.findViewWithTag("test_typing_input"));
+        assertNotNull(decor.findViewWithTag("floating_theme_half"));
+        assertNotNull(decor.findViewWithTag("floating_layout_half"));
 
-        String[] menuTags = {
-                "menu_theme_card",
-                "menu_keymap_card",
-                "menu_settings_card",
-                "menu_clipboard_card",
-                "menu_dict_card",
-                "menu_update_card",
-                "menu_whats_new_card",
-                "menu_dev_card"
+        // 3x2 icon grid
+        String[] gridTags = {
+                "grid_theme", "grid_customize", "grid_keymap",
+                "grid_settings", "grid_clipboard", "grid_dict"
         };
-        for (String tag : menuTags) {
-            assertNotNull("Missing menu card tag: " + tag, decor.findViewWithTag(tag));
+        for (String tag : gridTags) {
+            assertNotNull("Missing grid item tag: " + tag, decor.findViewWithTag(tag));
         }
+
+        // Big cards list
+        String[] cardTags = {
+                "home_card_learn", "home_card_create_theme",
+                "home_card_update", "home_card_whats_new", "home_card_dev"
+        };
+        for (String tag : cardTags) {
+            assertNotNull("Missing big card tag: " + tag, decor.findViewWithTag(tag));
+        }
+
+        // Fixed bottom nav bar
+        assertNotNull(decor.findViewWithTag("bottom_nav_bar"));
+        assertNotNull(decor.findViewWithTag("nav_tab_home"));
+        assertNotNull(decor.findViewWithTag("nav_tab_tutorial"));
+        assertNotNull(decor.findViewWithTag("nav_tab_profile"));
     }
 
     @Test
     public void allSubPagesLaunchSuccessfullyWithoutCrash() {
         Class<?>[] activities = {
                 ThemeSettingsActivity.class,
+                CustomizeActivity.class,
                 KeyMapActivity.class,
                 KeyboardSettingsActivity.class,
                 ClipboardActivity.class,
@@ -209,6 +231,60 @@ public class BigUpdateTest {
             assertNotNull("Failed to launch " + cls.getSimpleName(), act);
             assertNotNull(act.getWindow().getDecorView());
         }
+
+        // Tutorial page (KeyMapActivity) must contain the test typing box + bottom nav
+        KeyMapActivity tutorial = Robolectric.buildActivity(KeyMapActivity.class).create().start().resume().get();
+        assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("test_typing_input"));
+        assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("bottom_nav_bar"));
+    }
+
+    @Test
+    public void emojiSearchMiniKeyboardFiltersLiveInEnglishAndBangla() {
+        EmojiPanelView panel = new EmojiPanelView(context, new EmojiPanelView.Listener() {
+            @Override public void onEmojiSelected(String emoji) {}
+            @Override public void onCloseRequested() {}
+            @Override public void onAttachBackspace(TextView backspaceBtn) {}
+            @Override public void onHapticFeedback(View view) {}
+        });
+
+        assertFalse(panel.isInSearchMode());
+        // Tapping search bar activates search mode with mini English QWERTY keys
+        panel.findViewWithTag("emoji_search_bar").performClick();
+        assertTrue(panel.isInSearchMode());
+        assertEquals(View.VISIBLE, panel.findViewWithTag("emoji_search_mode_container").getVisibility());
+        assertEquals(View.VISIBLE, panel.findViewWithTag("emoji_mini_keyboard").getVisibility());
+
+        // Type "love" via mini keyboard buttons
+        panel.findViewWithTag("emoji_search_key_l").performClick();
+        panel.findViewWithTag("emoji_search_key_o").performClick();
+        panel.findViewWithTag("emoji_search_key_v").performClick();
+        panel.findViewWithTag("emoji_search_key_e").performClick();
+        assertEquals("love", panel.getSearchQuery());
+
+        android.widget.LinearLayout resultsRow = panel.findViewWithTag("emoji_search_results_row");
+        assertTrue("Expected filtered love emoji results", resultsRow.getChildCount() > 0);
+        boolean foundHeart = false;
+        for (int i = 0; i < resultsRow.getChildCount(); i++) {
+            String txt = ((TextView) resultsRow.getChildAt(i)).getText().toString();
+            if ("❤️".equals(txt)) {
+                foundHeart = true;
+                break;
+            }
+        }
+        assertTrue("Expected ❤️ in love search results", foundHeart);
+
+        // Backspace removes one character
+        panel.findViewWithTag("emoji_search_backspace").performClick();
+        assertEquals("lov", panel.getSearchQuery());
+
+        // Bangla keyword search works
+        assertTrue(EmojiData.search("হাসি").contains("😊"));
+        assertTrue(EmojiData.search("ভালোবাসা").contains("❤️"));
+
+        // Close button returns to emoji browse grid
+        panel.findViewWithTag("emoji_search_close").performClick();
+        assertFalse(panel.isInSearchMode());
+        assertEquals(View.GONE, panel.findViewWithTag("emoji_search_mode_container").getVisibility());
     }
 
     @Test
@@ -250,5 +326,82 @@ public class BigUpdateTest {
         for (String tag : tags) {
             assertNotNull("Missing action tag: " + tag, panel.findViewWithTag(tag));
         }
+    }
+
+    @Test
+    public void ridmikEmojiPanelDefaultTabSwipeAndBottomBarWork() {
+        EmojiPanelView panel = new EmojiPanelView(context, new EmojiPanelView.Listener() {
+            @Override public void onEmojiSelected(String emoji) {}
+            @Override public void onCloseRequested() {}
+            @Override public void onAttachBackspace(TextView backspaceBtn) {}
+            @Override public void onHapticFeedback(View view) {}
+        });
+
+        // No recents -> defaults to SMILEYS
+        panel.openAndRefresh();
+        assertEquals(EmojiData.Category.SMILEYS, panel.getSelectedCategory());
+
+        // Grid has 9 columns
+        android.widget.LinearLayout grid = panel.findViewWithTag("emoji_grid_container");
+        assertTrue(grid.getChildCount() > 0);
+        android.widget.LinearLayout firstRow = (android.widget.LinearLayout) grid.getChildAt(0);
+        assertEquals(EmojiPanelView.GRID_COLUMNS, firstRow.getChildCount());
+        assertEquals(EmojiPanelView.EMOJI_TEXT_SIZE_SP, 30);
+
+        // Swipe / delta changes category
+        panel.switchCategoryByDelta(1);
+        assertEquals(EmojiData.Category.NATURE, panel.getSelectedCategory());
+        panel.switchCategoryByDelta(-1);
+        assertEquals(EmojiData.Category.SMILEYS, panel.getSelectedCategory());
+
+        // Bottom bar controls exist & kaomoji button opens KAOMOJI category
+        assertNotNull(panel.findViewWithTag("emoji_abc_button"));
+        assertNotNull(panel.findViewWithTag("emoji_mode_smileys_button"));
+        assertNotNull(panel.findViewWithTag("emoji_kaomoji_button"));
+        assertNotNull(panel.findViewWithTag("emoji_gif_button"));
+        assertNotNull(panel.findViewWithTag("emoji_backspace_button"));
+
+        panel.findViewWithTag("emoji_kaomoji_button").performClick();
+        assertEquals(EmojiData.Category.KAOMOJI, panel.getSelectedCategory());
+        panel.findViewWithTag("emoji_mode_smileys_button").performClick();
+        assertEquals(EmojiData.Category.SMILEYS, panel.getSelectedCategory());
+
+        // Recording a recent emoji makes RECENT the default tab on reopen
+        KeyboardPrefs.recordRecentEmoji(context, "🔥");
+        panel.openAndRefresh();
+        assertEquals(EmojiData.Category.RECENT, panel.getSelectedCategory());
+    }
+
+    @Test
+    public void volumeCursorAndCvxShortcutsHelpersAndCustomizeTogglesWork() {
+        assertTrue(KeyboardPrefs.isVolumeCursorEnabled(context));
+        assertTrue(KeyboardPrefs.isCvxLongPressEnabled(context));
+
+        assertEquals(1, MyKeyboardService.cursorDirectionForVolumeKey(android.view.KeyEvent.KEYCODE_VOLUME_UP));
+        assertEquals(-1, MyKeyboardService.cursorDirectionForVolumeKey(android.view.KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertEquals(0, MyKeyboardService.cursorDirectionForVolumeKey(android.view.KeyEvent.KEYCODE_SPACE));
+        assertTrue(MyKeyboardService.volumeRepeatIntervalMs(1200L) < MyKeyboardService.volumeRepeatIntervalMs(300L));
+
+        assertEquals("C", MyKeyboardService.getCvxHintLabel("c"));
+        assertEquals("C", MyKeyboardService.getCvxHintLabel("C"));
+        assertEquals("V", MyKeyboardService.getCvxHintLabel("v"));
+        assertEquals("X", MyKeyboardService.getCvxHintLabel("x"));
+        org.junit.Assert.assertNull(MyKeyboardService.getCvxHintLabel("a"));
+
+        CustomizeActivity activity = Robolectric.buildActivity(CustomizeActivity.class)
+                .create().start().resume().get();
+        View decor = activity.getWindow().getDecorView();
+
+        android.widget.Switch volSwitch = decor.findViewWithTag("toggle_volume_cursor_switch");
+        android.widget.Switch cvxSwitch = decor.findViewWithTag("toggle_cvx_long_press_switch");
+        assertNotNull(volSwitch);
+        assertNotNull(cvxSwitch);
+        assertTrue(volSwitch.isChecked());
+        assertTrue(cvxSwitch.isChecked());
+
+        volSwitch.performClick();
+        cvxSwitch.performClick();
+        assertFalse(KeyboardPrefs.isVolumeCursorEnabled(context));
+        assertFalse(KeyboardPrefs.isCvxLongPressEnabled(context));
     }
 }

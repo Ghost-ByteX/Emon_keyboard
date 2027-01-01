@@ -269,15 +269,17 @@ public final class AvroParser {
             if (low == 'w') {
                 if (pendingHasant) {
                     out.append('\u09AC'); // ব
+                    pendingConsonant = true;
                 } else if (pendingConsonant && endsWithBaseConsonant(out)) {
                     out.append(HASANT).append('\u09AC'); // ্ব
+                    pendingConsonant = true;
                 } else {
                     if (!lastHasantExplicit) {
                         stripTrailingHasants(out);
                     }
-                    out.append("\u0993\u09DF"); // ওয়
+                    out.append('\u0993'); // Standalone w = ও
+                    pendingConsonant = false;
                 }
-                pendingConsonant = true;
                 pendingHasant = false;
                 lastHasantExplicit = false;
                 i++;

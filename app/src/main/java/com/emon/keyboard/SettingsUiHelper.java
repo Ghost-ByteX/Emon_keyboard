@@ -431,6 +431,130 @@ public final class SettingsUiHelper {
         return new RippleDrawable(ColorStateList.valueOf(ripple), bg, mask);
     }
 
+    public enum NavTab {
+        HOME,
+        TUTORIAL,
+        PROFILE
+    }
+
+    public static LinearLayout buildBottomNavBar(Activity activity, NavTab activeTab, Palette p) {
+        LinearLayout barWrapper = new LinearLayout(activity);
+        barWrapper.setOrientation(LinearLayout.VERTICAL);
+        barWrapper.setBackgroundColor(p.card);
+        barWrapper.setTag("bottom_nav_bar");
+
+        View topLine = new View(activity);
+        topLine.setBackgroundColor(p.divider);
+        barWrapper.addView(topLine, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1)));
+
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(activity, 8), dp(activity, 6), dp(activity, 8), dp(activity, 6));
+
+        row.addView(createNavItem(activity, "nav_tab_home", "🏠",
+                activity.getString(R.string.nav_home), activeTab == NavTab.HOME, p, () -> {
+                    if (activeTab != NavTab.HOME) {
+                        android.content.Intent i = new android.content.Intent(activity, MainActivity.class);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        activity.startActivity(i);
+                        activity.finish();
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        row.addView(createNavItem(activity, "nav_tab_tutorial", "💡",
+                activity.getString(R.string.nav_tutorial), activeTab == NavTab.TUTORIAL, p, () -> {
+                    if (activeTab != NavTab.TUTORIAL) {
+                        android.content.Intent i = new android.content.Intent(activity, KeyMapActivity.class);
+                        activity.startActivity(i);
+                        if (activeTab != NavTab.HOME) {
+                            activity.finish();
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        row.addView(createNavItem(activity, "nav_tab_profile", "👤",
+                activity.getString(R.string.nav_profile), activeTab == NavTab.PROFILE, p, () -> {
+                    if (activeTab != NavTab.PROFILE) {
+                        android.content.Intent i = new android.content.Intent(activity, DeveloperInfoActivity.class);
+                        activity.startActivity(i);
+                        if (activeTab != NavTab.HOME) {
+                            activity.finish();
+                        }
+                    }
+                }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        barWrapper.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return barWrapper;
+    }
+
+    private static View createNavItem(Context ctx, String tag, String icon, String label,
+                                      boolean active, Palette p, Runnable onClick) {
+        LinearLayout item = new LinearLayout(ctx);
+        item.setTag(tag);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setMinimumHeight(dp(ctx, 50));
+        item.setPadding(dp(ctx, 6), dp(ctx, 4), dp(ctx, 6), dp(ctx, 4));
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setBackground(createRipple(Color.TRANSPARENT, Color.TRANSPARENT, dp(ctx, 14), p));
+        item.setContentDescription(label);
+        item.setOnClickListener(v -> onClick.run());
+
+        TextView tvIcon = new TextView(ctx);
+        tvIcon.setText(icon);
+        tvIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        tvIcon.setGravity(Gravity.CENTER);
+        tvIcon.setPadding(dp(ctx, 14), dp(ctx, 2), dp(ctx, 14), dp(ctx, 2));
+        if (active) {
+            tvIcon.setBackground(createRounded(
+                    KeyboardTheme.applyOpacity(p.teal, 24), Color.TRANSPARENT, dp(ctx, 14)));
+        }
+        item.addView(tvIcon);
+
+        TextView tvLabel = new TextView(ctx);
+        tvLabel.setText(label);
+        tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tvLabel.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        tvLabel.setTextColor(active ? p.tealBright : p.textSecondary);
+        tvLabel.setPadding(0, dp(ctx, 2), 0, 0);
+        item.addView(tvLabel);
+
+        return item;
+    }
+
+    public static LinearLayout buildSubPageScaffoldWithNav(Activity activity, String title,
+                                                           Palette p, LinearLayout outContentColumn,
+                                                           NavTab activeTab) {
+        LinearLayout root = buildSubPageScaffold(activity, title, p, outContentColumn);
+        LinearLayout navBar = buildBottomNavBar(activity, activeTab, p);
+        root.addView(navBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            View header = root.getChildAt(0);
+            header.setPadding(
+                    dp(activity, 8) + bars.left,
+                    dp(activity, 8) + bars.top,
+                    dp(activity, 16) + bars.right,
+                    dp(activity, 8)
+            );
+            outContentColumn.setPadding(
+                    dp(activity, 16) + bars.left,
+                    dp(activity, 8),
+                    dp(activity, 16) + bars.right,
+                    dp(activity, 20)
+            );
+            navBar.setPadding(bars.left, 0, bars.right, bars.bottom);
+            return insets;
+        });
+        return root;
+    }
+
     public static int dp(Context ctx, int value) {
         return Math.round(value * ctx.getResources().getDisplayMetrics().density);
     }

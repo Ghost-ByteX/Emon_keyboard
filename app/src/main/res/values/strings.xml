@@ -263,4 +263,83 @@
     <string name="whats_new_v2_highlights">• নতুন হোম পেজ সেটিংস অ্যাপ (আলাদা ৮টি পেজ)\n• Ridmik স্টাইল কিবোর্ড লেআউট ও সেন্টার স্পেসবার\n• স্পেসবার সোয়াইপ মোড পরিবর্তন ও হোল্ড-ড্র্যাগ কার্সর\n• প্রিমিয়াম ডার্ক ডিজাইন ও আউটলাইন ভেক্টর আইকন\n• কী-প্রেস স্কেল, টিল গ্লো, ভাইব্রেশন শক্তি ও কী সাউন্ড\n• টেক্সট এডিট প্যানেল (Select All, Copy, Cut, Paste, Undo)\n• ইমোজি সার্চ ও ৪২+ Kaomoji\n• ইনকগনিটো মোড ও ব্যাকআপ/রিস্টোর (JSON)\n• সম্পূর্ণ Avro কি-ম্যাপ চার্ট ও লাইভ টেস্ট বক্স</string>
     <string name="cd_text_edit">টেক্সট এডিট প্যানেল</string>
     <string name="cd_incognito_active">ইনকগনিটো মোড চালু আছে</string>
+
+    <!-- Ridmik-style Home Page & Bottom Nav -->
+    <string name="status_active_badge">সক্রিয়</string>
+    <string name="home_layout_label">লেআউট</string>
+    <string name="home_layout_value">অভ্র, বাংলা, EN</string>
+    <string name="home_grid_theme">থিম</string>
+    <string name="home_grid_customize">কাস্টমাইজ</string>
+    <string name="home_grid_keymap">কি-ম্যাপ</string>
+    <string name="home_grid_settings">সেটিংস</string>
+    <string name="home_grid_clipboard">ক্লিপবোর্ড</string>
+    <string name="home_grid_dict">ডিকশনারি</string>
+
+    <string name="home_card_learn_title">লিখতে শিখুন</string>
+    <string name="home_card_learn_sub">অভ্র কি-ম্যাপ দিয়ে বাংলা লিখতে শিখুন</string>
+    <string name="home_card_create_theme_title">থিম তৈরি করুন</string>
+    <string name="home_card_create_theme_sub">আপনার নিজস্ব থিম তৈরি করুন</string>
+    <string name="home_card_update_title">আপডেট চেক</string>
+    <string name="home_card_update_sub">নতুন version আছে কিনা দেখুন</string>
+    <string name="home_card_whats_new_title">What\'s New</string>
+    <string name="home_card_whats_new_sub">এই version এ নতুন কি আসলো</string>
+    <string name="home_card_dev_title">ডেভেলপার ইনফো</string>
+    <string name="home_card_dev_sub">Developed by EMON</string>
+
+    <string name="nav_home">শুরু</string>
+    <string name="nav_tutorial">টিউটোরিয়াল</string>
+    <string name="nav_profile">প্রোফাইল</string>
+
+    <string name="customize_screen_title">কাস্টমাইজ</string>
+    <string name="customize_shortcut_sub">উচ্চতা, গ্যাপ, ফন্ট, ভাইব্রেশন ও সাউন্ড</string>
+    <string name="setting_incognito_title">ইনকগনিটো মোড</string>
+    <string name="setting_incognito_desc">চালু থাকলে নতুন কোনো শব্দ শেখা হবে না</string>
+    <string name="setting_voice_lang_title">ভয়েস টাইপিং ভাষা</string>
+    <string name="tutorial_screen_title">টিউটোরিয়াল ও কি-ম্যাপ</string>
+    <string name="tutorial_tips_title">দ্রুত টাইপিং টিপস</string>
+    <string name="tutorial_tips_body">• স্পেসবারে ডানে/বামে সোয়াইপ করে EN / বাংলা / Avro বদলান।\n• স্পেসবারে ধরে ড্র্যাগ করে কার্সর সরান।\n• ডট (.) ধরে রাখলে । ? ! : ; মেনু আসবে।\n• কমা (,) ধরে রাখলে সেটিংস খুলবে।\n• ক্লিপবোর্ড ধরে রাখলে Text Edit প্যানেল খুলবে।\n• মাইক ধরে রাখলে ভয়েস ভাষা ও ইনকগনিটো পাবেন।\n• ডাবল স্পেসে বাংলা/Avro তে । এবং EN তে . বসবে।</string>
+    <string name="keymap_ow_rules_title">o এবং w এর গুরুত্বপূর্ণ নিয়ম</string>
+    <string name="keymap_ow_rules_body">• আলাদা w = ও (w = ও, kow = কও)। ব্যঞ্জনের পরে w = ব-ফলা (biSwo = বিশ্ব, swagotom = স্বাগতম)।\n• ব্যঞ্জনের পরে o = অ (সিলেবল লক করে)। ko = ক, ka = কা, koa = কআ, koi = কই, koe = কএ, bhalo = ভাল, bhalO = ভালো।\n• যুক্তবর্ণে ND = ণ্ড (ThaNDa = ঠাণ্ডা), rr আগে = রেফ (kormo = কর্ম)।</string>
+
+    <string name="emoji_search_close">বন্ধ</string>
+    <string name="emoji_search_space">স্পেস</string>
+    <string name="cd_home_banner">EMON KEYBOARD হেডার ব্যানার</string>
+
+    <!-- Ridmik Emoji Panel, Volume Cursor, C/V/X Shortcuts -->
+    <string name="emoji_gif_coming_soon">GIF শীঘ্রই আসছে</string>
+    <string name="emoji_kaomoji_tab">kaomoji</string>
+    <string name="emoji_gif_tab">GIF</string>
+    <string name="cd_emoji_search">ইমোজি খুঁজুন</string>
+    <string name="cd_emoji_kaomoji">Kaomoji প্যানেল</string>
+    <string name="cd_emoji_gif">GIF প্যানেল</string>
+
+    <string name="setting_volume_cursor_title">ভলিউম বাটনে কার্সর</string>
+    <string name="setting_volume_cursor_desc">কীবোর্ড খোলা থাকলে Volume Up/Down দিয়ে কার্সর ডানে/বামে সরবে</string>
+    <string name="setting_cvx_title">C/V/X লং প্রেস কপি-পেস্ট</string>
+    <string name="setting_cvx_desc">EN ও Avro মোডে C=কপি, V=পেস্ট, X=কাট করতে ধরে রাখুন</string>
+
+    <string name="toast_copied">কপি হয়েছে ✓</string>
+    <string name="toast_cut">কেটে নেওয়া হয়েছে ✂️</string>
+    <string name="toast_clipboard_empty">ক্লিপবোর্ড খালি</string>
+
+    <!-- First-Time Setup Screen -->
+    <string name="setup_step_counter_format">ধাপ %1$d / 3</string>
+    <string name="setup_subtitle">বাংলা, ইংরেজি ও অভ্র কীবোর্ড</string>
+    <string name="setup_step1_title">কিবোর্ড চালু করুন</string>
+    <string name="setup_step1_desc">সেটিংস থেকে EMON KEYBOARD চালু করুন</string>
+    <string name="setup_step1_btn">চালু করুন</string>
+    <string name="setup_hint_not_enabled">এখনো চালু হয়নি, আবার চেষ্টা করুন</string>
+    <string name="setup_skip">পরে করবো</string>
+
+    <string name="setup_step2_title">ডিফল্ট কিবোর্ড করুন</string>
+    <string name="setup_step2_desc">EMON KEYBOARD কে আপনার ডিফল্ট কিবোর্ড হিসেবে সিলেক্ট করুন</string>
+    <string name="setup_step2_btn">সিলেক্ট করুন</string>
+    <string name="setup_hint_not_default">এখনো ডিফল্ট হয়নি, আবার চেষ্টা করুন</string>
+
+    <string name="setup_step3_title">পরীক্ষা করুন</string>
+    <string name="setup_step3_desc">নিচের বক্সে ট্যাপ করে EMON KEYBOARD দিয়ে লিখে দেখুন</string>
+    <string name="setup_test_hint">এখানে টাইপ করুন...</string>
+    <string name="setup_step3_btn">শেষ করুন ✓</string>
+    <string name="setup_incomplete_hint">সেটআপ অসম্পূর্ণ • চালু করতে ট্যাপ করুন</string>
+    <string name="setup_progress_cd_format">সেটআপ ধাপ %1$d / 3</string>
 </resources>

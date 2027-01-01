@@ -33,14 +33,18 @@ public class KeyboardFeaturesTest {
 
     @Test
     public void emojiDataHasAtLeast300Emojis() {
-        assertTrue("Expected 300+ emojis, got " + EmojiData.getTotalEmojiCount(),
-                EmojiData.getTotalEmojiCount() >= 300);
+        assertTrue("Expected 1000+ emojis, got " + EmojiData.getTotalEmojiCount(),
+                EmojiData.getTotalEmojiCount() >= 1000);
         assertEquals(10, EmojiData.Category.values().length);
+        assertEquals(9, EmojiData.TOP_BAR_CATEGORIES.length);
         assertTrue("Expected 40+ kaomojis, got " + EmojiData.KAOMOJI.length,
                 EmojiData.KAOMOJI.length >= 40);
         assertFalse(EmojiData.search("love").isEmpty());
         assertFalse(EmojiData.search("smile").isEmpty());
         assertTrue(EmojiData.search("shrug").contains("¯\\_(ツ)_/¯"));
+        // Skin tone variants (default + 5 Fitzpatrick modifiers)
+        assertEquals(6, EmojiData.getSkinToneVariants("👍").length);
+        assertEquals(0, EmojiData.getSkinToneVariants("😀").length);
     }
 
     @Test
@@ -98,6 +102,7 @@ public class KeyboardFeaturesTest {
 
     @Test
     public void recentEmojisKeepLatestFirst() {
+        KeyboardPrefs.getPrefs(context).edit().remove("recent_emojis").commit();
         KeyboardPrefs.recordRecentEmoji(context, "😀");
         KeyboardPrefs.recordRecentEmoji(context, "❤️");
         KeyboardPrefs.recordRecentEmoji(context, "😀");
@@ -105,6 +110,15 @@ public class KeyboardFeaturesTest {
         assertEquals("😀", recent.get(0));
         assertEquals("❤️", recent.get(1));
         assertEquals(2, recent.size());
+
+        // Cap at 36 unique recent emojis
+        String[] samplePool = EmojiData.SMILEYS;
+        for (int i = 0; i < 45; i++) {
+            KeyboardPrefs.recordRecentEmoji(context, samplePool[i]);
+        }
+        List<String> capped = KeyboardPrefs.getRecentEmojis(context);
+        assertEquals(36, capped.size());
+        assertEquals(samplePool[44], capped.get(0));
     }
 
     @Test
@@ -400,7 +414,7 @@ public class KeyboardFeaturesTest {
         KeyboardPrefs.getPrefs(context).edit().remove(KeyboardPrefs.KEY_SHOW_NUMBER_ROW).commit();
         assertTrue(KeyboardPrefs.isShowNumberRow(context));
 
-        KeyboardSettingsActivity activity = org.robolectric.Robolectric.buildActivity(KeyboardSettingsActivity.class)
+        CustomizeActivity activity = org.robolectric.Robolectric.buildActivity(CustomizeActivity.class)
                 .create().start().resume().get();
         android.view.View decor = activity.getWindow().getDecorView();
         android.widget.Switch toggle = decor.findViewWithTag("toggle_number_row_switch");

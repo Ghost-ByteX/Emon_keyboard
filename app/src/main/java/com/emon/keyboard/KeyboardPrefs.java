@@ -69,6 +69,9 @@ public final class KeyboardPrefs {
     public static final String KEY_DOUBLE_SPACE_PERIOD_ENABLED = "kb_double_space_period_enabled";
     public static final String KEY_APP_THEME_MODE = "app_theme_mode";
     public static final String KEY_INCOGNITO_ENABLED = "kb_incognito_enabled";
+    public static final String KEY_VOLUME_CURSOR_ENABLED = "kb_volume_cursor_enabled";
+    public static final String KEY_CVX_LONG_PRESS_ENABLED = "kb_cvx_long_press_enabled";
+    public static final String KEY_SETUP_DONE = "setup_done";
 
     public static final String APP_THEME_DARK = "dark";
     public static final String APP_THEME_LIGHT = "light";
@@ -120,9 +123,11 @@ public final class KeyboardPrefs {
     public static final boolean DEFAULT_SUGGESTIONS_ENABLED = true;
     public static final boolean DEFAULT_AUTO_CAPITAL_ENABLED = true;
     public static final boolean DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED = true;
+    public static final boolean DEFAULT_VOLUME_CURSOR_ENABLED = true;
+    public static final boolean DEFAULT_CVX_LONG_PRESS_ENABLED = true;
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
-    public static final int MAX_RECENT_EMOJIS = 32;
+    public static final int MAX_RECENT_EMOJIS = 36;
 
     public static final class ClipboardItem {
         public final String text;
@@ -293,6 +298,22 @@ public final class KeyboardPrefs {
         boolean next = !isIncognitoEnabled(context);
         setIncognitoEnabled(context, next);
         return next;
+    }
+
+    public static boolean isVolumeCursorEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_VOLUME_CURSOR_ENABLED, DEFAULT_VOLUME_CURSOR_ENABLED);
+    }
+
+    public static void setVolumeCursorEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_VOLUME_CURSOR_ENABLED, enabled).commit();
+    }
+
+    public static boolean isCvxLongPressEnabled(Context context) {
+        return getPrefs(context).getBoolean(KEY_CVX_LONG_PRESS_ENABLED, DEFAULT_CVX_LONG_PRESS_ENABLED);
+    }
+
+    public static void setCvxLongPressEnabled(Context context, boolean enabled) {
+        getPrefs(context).edit().putBoolean(KEY_CVX_LONG_PRESS_ENABLED, enabled).commit();
     }
 
     public static void resetSizeDefaults(Context context) {
@@ -926,6 +947,8 @@ public final class KeyboardPrefs {
             root.put("suggestionsEnabled", isSuggestionsEnabled(context));
             root.put("autoCapitalEnabled", isAutoCapitalEnabled(context));
             root.put("doubleSpacePeriodEnabled", isDoubleSpacePeriodEnabled(context));
+            root.put("volumeCursorEnabled", isVolumeCursorEnabled(context));
+            root.put("cvxLongPressEnabled", isCvxLongPressEnabled(context));
             root.put("voiceLang", getVoiceLanguage(context));
             root.put("appThemeMode", getAppThemeMode(context));
 
@@ -1008,6 +1031,12 @@ public final class KeyboardPrefs {
             if (root.has("doubleSpacePeriodEnabled")) {
                 editor.putBoolean(KEY_DOUBLE_SPACE_PERIOD_ENABLED, root.optBoolean("doubleSpacePeriodEnabled", DEFAULT_DOUBLE_SPACE_PERIOD_ENABLED));
             }
+            if (root.has("volumeCursorEnabled")) {
+                editor.putBoolean(KEY_VOLUME_CURSOR_ENABLED, root.optBoolean("volumeCursorEnabled", DEFAULT_VOLUME_CURSOR_ENABLED));
+            }
+            if (root.has("cvxLongPressEnabled")) {
+                editor.putBoolean(KEY_CVX_LONG_PRESS_ENABLED, root.optBoolean("cvxLongPressEnabled", DEFAULT_CVX_LONG_PRESS_ENABLED));
+            }
             if (root.has("voiceLang")) {
                 String lang = root.optString("voiceLang", VOICE_LANG_BN);
                 editor.putString(KEY_VOICE_LANG, VOICE_LANG_EN.equals(lang) ? VOICE_LANG_EN : VOICE_LANG_BN);
@@ -1076,6 +1105,16 @@ public final class KeyboardPrefs {
         } catch (Exception ignored) {
         }
         getPrefs(context).edit().putString(KEY_PERSONAL_DICT, array.toString()).commit();
+    }
+
+    // ---- First-Time Setup ----
+
+    public static boolean isSetupDone(Context context) {
+        return getPrefs(context).getBoolean(KEY_SETUP_DONE, false);
+    }
+
+    public static void setSetupDone(Context context, boolean done) {
+        getPrefs(context).edit().putBoolean(KEY_SETUP_DONE, done).commit();
     }
 
     private static int clamp(int value, int min, int max) {
