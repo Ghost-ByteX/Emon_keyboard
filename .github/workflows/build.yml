@@ -27,6 +27,7 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: EMON KEYBOARD Latest
+          tag_name: v4.0
+          name: EMON KEYBOARD v4.0
+          make_latest: "true"
           files: EMON-KEYBOARD.apk

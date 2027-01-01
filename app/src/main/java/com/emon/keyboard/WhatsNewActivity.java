@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Dedicated What's New sub-page displaying EMON KEYBOARD 2.0 release highlights.
+ * Dedicated What's New sub-page displaying EMON KEYBOARD 4.0 release highlights.
  */
 public class WhatsNewActivity extends Activity {
 

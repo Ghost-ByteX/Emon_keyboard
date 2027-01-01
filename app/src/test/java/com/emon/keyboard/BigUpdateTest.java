@@ -38,8 +38,8 @@ public class BigUpdateTest {
 
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
-        assertEquals(32, BuildConfig.VERSION_CODE);
-        assertEquals("2.0", BuildConfig.VERSION_NAME);
+        assertEquals(40, BuildConfig.VERSION_CODE);
+        assertEquals("4.0", BuildConfig.VERSION_NAME);
     }
 
     @Test
@@ -182,7 +182,7 @@ public class BigUpdateTest {
         assertEquals(android.widget.ImageView.ScaleType.FIT_CENTER, bannerImg.getScaleType());
         TextView versionBadge = decor.findViewWithTag("hero_version_badge");
         assertNotNull(versionBadge);
-        assertTrue(versionBadge.getText().toString().contains("2.0"));
+        assertTrue(versionBadge.getText().toString().contains("4.0"));
 
         // Floating card
         assertNotNull(decor.findViewWithTag("status_card"));
@@ -239,6 +239,23 @@ public class BigUpdateTest {
         KeyMapActivity tutorial = Robolectric.buildActivity(KeyMapActivity.class).create().start().resume().get();
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("test_typing_input"));
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("bottom_nav_bar"));
+
+        // What's New page reflects 4.0 Bangla highlights
+        WhatsNewActivity whatsNew = Robolectric.buildActivity(WhatsNewActivity.class).create().start().resume().get();
+        TextView wnTitle = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_title_text");
+        assertNotNull(wnTitle);
+        assertTrue(wnTitle.getText().toString().contains("4.0"));
+        String highlights = context.getString(R.string.whats_new_v2_highlights);
+        assertTrue(highlights.contains("নতুন হোম পেজ ও সেটআপ স্ক্রিন"));
+        assertTrue(highlights.contains("Ridmik স্টাইল লেআউট, মাঝখানে বড় space"));
+        assertTrue(highlights.contains("অক্ষরে লং প্রেসে symbol (@ # ৳ % ইত্যাদি)"));
+
+        // Update page reflects current version 4.0
+        UpdateActivity updateAct = Robolectric.buildActivity(UpdateActivity.class).create().start().resume().get();
+        TextView updBadge = updateAct.getWindow().getDecorView().findViewWithTag("update_version_badge");
+        TextView updComp = updateAct.getWindow().getDecorView().findViewWithTag("update_comparison_text");
+        assertEquals("Version 4.0", updBadge.getText().toString());
+        assertTrue(updComp.getText().toString().contains("4.0"));
     }
 
     @Test

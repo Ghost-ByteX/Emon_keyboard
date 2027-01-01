@@ -61,7 +61,7 @@
     <string name="emoji_recent_empty">এখনো কোনো ইমোজি ব্যবহার করা হয়নি</string>
 
     <string name="btn_whats_new">What\'s New</string>
-    <string name="whats_new_title">EMON KEYBOARD 2.0 - নতুন কি আসলো?</string>
+    <string name="whats_new_title">EMON KEYBOARD 4.0 - নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_features">• থিম ও নিজের ছবি\n• ফটো ক্রপ\n• ক্লিপবোর্ড পিন\n• ইউনিক ইমোজি\n• বাংলা সংখ্যা ও নম্বরপ্যাড\n• Avro ইংরেজি শব্দ অপশন\n• সব সিম্বল</string>
 
@@ -260,7 +260,7 @@
     <string name="dev_github_url">https://github.com/Ghost-ByteX/Emon_keyboard</string>
     <string name="dev_thank_you">EMON KEYBOARD ব্যবহার করার জন্য আন্তরিক ধন্যবাদ! আপনার মতামত ও পরামর্শ আমাদের অ্যাপটিকে আরও ভালো করে তুলতে সাহায্য করে।</string>
 
-    <string name="whats_new_v2_highlights">• নতুন হোম পেজ সেটিংস অ্যাপ (আলাদা ৮টি পেজ)\n• Ridmik স্টাইল কিবোর্ড লেআউট ও সেন্টার স্পেসবার\n• স্পেসবার সোয়াইপ মোড পরিবর্তন ও হোল্ড-ড্র্যাগ কার্সর\n• প্রিমিয়াম ডার্ক ডিজাইন ও আউটলাইন ভেক্টর আইকন\n• কী-প্রেস স্কেল, টিল গ্লো, ভাইব্রেশন শক্তি ও কী সাউন্ড\n• টেক্সট এডিট প্যানেল (Select All, Copy, Cut, Paste, Undo)\n• ইমোজি সার্চ ও ৪২+ Kaomoji\n• ইনকগনিটো মোড ও ব্যাকআপ/রিস্টোর (JSON)\n• সম্পূর্ণ Avro কি-ম্যাপ চার্ট ও লাইভ টেস্ট বক্স</string>
+    <string name="whats_new_v2_highlights">• নতুন হোম পেজ ও সেটআপ স্ক্রিন\n• Ridmik স্টাইল লেআউট, মাঝখানে বড় space\n• নতুন emoji প্যানেল ও emoji search\n• ভলিউম বাটনে কার্সর সরানো\n• C/V/X লং প্রেসে কপি, পেস্ট, কাট\n• অক্ষরে লং প্রেসে symbol (@ # ৳ % ইত্যাদি)\n• সঠিক অভ্র নিয়ম ও English word suggestion</string>
     <string name="cd_text_edit">টেক্সট এডিট প্যানেল</string>
     <string name="cd_incognito_active">ইনকগনিটো মোড চালু আছে</string>
 
