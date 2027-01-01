@@ -1,10 +1,12 @@
 package com.emon.keyboard;
 
+import android.Manifest;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -13,11 +15,17 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -89,6 +97,11 @@ public class MyKeyboardService extends InputMethodService {
     private static final long VOLUME_CURSOR_NORMAL_INTERVAL_MS = 90L;
     private static final long VOLUME_CURSOR_FAST_THRESHOLD_MS = 1000L;
     private static final long VOLUME_CURSOR_FAST_INTERVAL_MS = 40L;
+    private static final long VOICE_SILENCE_COMMIT_MS = 2500L;
+    private static final long VOICE_RESTART_DELAY_MS = 180L;
+    private static final long VOICE_RESTART_AFTER_FINAL_MS = 220L;
+    private static final long VOICE_RESTART_BUSY_MS = 450L;
+    private static final int VOICE_MAX_SILENT_RETRIES = 3;
 
     private static volatile WeakReference<MyKeyboardService> activeServiceRef;
 
@@ -101,6 +114,7 @@ public class MyKeyboardService extends InputMethodService {
     private boolean isEmojiPanel = false;
     private boolean isClipboardPanel = false;
     private boolean isTextEditPanel = false;
+    private boolean isVoicePanel = false;
     private boolean isPasswordField = false;
 
     private boolean hapticEnabled = true;
@@ -148,6 +162,14 @@ public class MyKeyboardService extends InputMethodService {
     private int volumeCursorDirection = 0;
     private long volumeCursorDownTimeMs = 0L;
 
+    private SpeechRecognizer speechRecognizer;
+    private boolean voiceListening = false;
+    private boolean voiceUserStopped = false;
+    private boolean voiceHasComposing = false;
+    private int voiceNoMatchRetries = 0;
+    private String voiceCurrentPartial = "";
+    private String voiceLastFinal = "";
+
     private Vibrator vibrator;
     private AudioManager audioManager;
     private ClipboardManager clipboardManager;
@@ -176,6 +198,7 @@ public class MyKeyboardService extends InputMethodService {
     private EmojiPanelView emojiPanelView;
     private ClipboardPanelView clipboardPanelView;
     private TextEditPanelView textEditPanelView;
+    private VoicePanelView voicePanelView;
 
     private TextView chipEn;
     private TextView chipBangla;
@@ -516,6 +539,7 @@ public class MyKeyboardService extends InputMethodService {
         dismissStripPopup();
         stopBackspaceRepeat();
         stopVolumeCursorRepeat();
+        stopVoiceListeningAndDestroy();
         if (emojiPanelView != null) {
             emojiPanelView.dismissSkinTonePopup();
         }
@@ -651,6 +675,9 @@ public class MyKeyboardService extends InputMethodService {
         }
         if (textEditPanelView != null) {
             textEditPanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
+        }
+        if (voicePanelView != null) {
+            voicePanelView.applyThemeStyle(activeTheme, cornerRadiusDp, borderEnabled, panelOpacity, hasPhotoBg);
         }
         applyOneHandThemeColors();
         updateToolbarState();
@@ -797,6 +824,78 @@ public class MyKeyboardService extends InputMethodService {
         });
         textEditPanelView.setVisibility(View.GONE);
         rootContainer.addView(textEditPanelView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                computePanelHeightPx()
+        ));
+
+        voicePanelView = new VoicePanelView(this, new VoicePanelView.Listener() {
+            @Override
+            public void onMicCircleTapped() {
+                if (voiceListening) {
+                    closeVoicePanel(true);
+                } else {
+                    if (hasRecordAudioPermission()) {
+                        voiceNoMatchRetries = 0;
+                        voiceUserStopped = false;
+                        startVoiceListening(true);
+                    } else if (voicePanelView != null) {
+                        voicePanelView.showPermissionDeniedState();
+                    }
+                }
+            }
+
+            @Override
+            public void onDoneTapped() {
+                closeVoicePanel(true);
+            }
+
+            @Override
+            public void onCloseTapped() {
+                closeVoicePanel(true);
+            }
+
+            @Override
+            public void onDeleteLastWordTapped() {
+                clearVoiceComposingInField(false);
+                handleWordBackspace();
+            }
+
+            @Override
+            public void onLanguageSelected(String langCode) {
+                KeyboardPrefs.setVoiceLanguage(MyKeyboardService.this, langCode);
+                voicePanelView.setActiveLanguage(langCode);
+                voiceNoMatchRetries = 0;
+                if (isVoicePanel && hasRecordAudioPermission()) {
+                    commitCurrentVoicePartialIfAny();
+                    voiceUserStopped = false;
+                    stopVoiceListeningOnly(false);
+                    startVoiceListening(true);
+                }
+            }
+
+            @Override
+            public void onRetryTapped() {
+                if (!hasRecordAudioPermission()) {
+                    voicePanelView.showPermissionDeniedState();
+                    return;
+                }
+                voiceNoMatchRetries = 0;
+                voiceUserStopped = false;
+                startVoiceListening(true);
+            }
+
+            @Override
+            public void onOpenPermissionSettingsTapped() {
+                openAppPermissionSettings();
+            }
+
+            @Override
+            public void onHapticFeedback(View view) {
+                performTapHaptic(view);
+            }
+        });
+        voicePanelView.setVisibility(View.GONE);
+        rootContainer.addView(voicePanelView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 computePanelHeightPx()
         ));
@@ -968,7 +1067,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void applyPanelHeights() {
         int panelH = computePanelHeightPx();
-        View[] panels = {emojiPanelView, clipboardPanelView, textEditPanelView};
+        View[] panels = {emojiPanelView, clipboardPanelView, textEditPanelView, voicePanelView};
         for (View panel : panels) {
             if (panel != null) {
                 ViewGroup.LayoutParams lp = panel.getLayoutParams();
@@ -1027,6 +1126,11 @@ public class MyKeyboardService extends InputMethodService {
         dismissStripPopup();
         stopBackspaceRepeat();
         stopVolumeCursorRepeat();
+        if (isVoicePanel || voiceListening) {
+            closeVoicePanel(true);
+        } else {
+            stopVoiceListeningAndDestroy();
+        }
         if (emojiPanelView != null) {
             emojiPanelView.dismissSkinTonePopup();
         }
@@ -1037,6 +1141,11 @@ public class MyKeyboardService extends InputMethodService {
     public void onWindowHidden() {
         super.onWindowHidden();
         stopVolumeCursorRepeat();
+        if (isVoicePanel || voiceListening) {
+            closeVoicePanel(true);
+        } else {
+            stopVoiceListeningAndDestroy();
+        }
         if (emojiPanelView != null) {
             emojiPanelView.dismissSkinTonePopup();
         }
@@ -1278,6 +1387,7 @@ public class MyKeyboardService extends InputMethodService {
                         isSymbolsPanel = false;
                         isNumpadPanel = false;
                         isTextEditPanel = false;
+                        closeVoiceIfOpenNoRebuild();
                         isClipboardPanel = !isClipboardPanel;
                         updateToolbarState();
                         rebuildKeyboardBody();
@@ -1685,7 +1795,7 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void updateToolbarState() {
-        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel || isTextEditPanel;
+        boolean anyOverlay = isSymbolsPanel || isEmojiPanel || isClipboardPanel || isTextEditPanel || isVoicePanel;
         styleModeChip(chipEn, currentMode == Mode.EN && !anyOverlay);
         styleModeChip(chipBangla, currentMode == Mode.BANGLA && !anyOverlay);
         styleModeChip(chipAvro, currentMode == Mode.AVRO && !anyOverlay);
@@ -1696,7 +1806,7 @@ public class MyKeyboardService extends InputMethodService {
                     PorterDuff.Mode.SRC_IN);
         }
         if (ivMicIcon != null) {
-            ivMicIcon.setColorFilter(incognitoEnabled ? activeTheme.accentColor : iconTint,
+            ivMicIcon.setColorFilter((isVoicePanel || incognitoEnabled) ? activeTheme.accentColor : iconTint,
                     PorterDuff.Mode.SRC_IN);
         }
         if (ivIncognitoBadge != null) {
@@ -1710,7 +1820,8 @@ public class MyKeyboardService extends InputMethodService {
         }
         if (btnMicToggle != null) {
             btnMicToggle.setBackground(createKeyDrawable(
-                    Color.TRANSPARENT, activeTheme.keySpecialPressedColor, dp(10)));
+                    isVoicePanel ? KeyboardTheme.applyOpacity(activeTheme.accentColor, 24) : Color.TRANSPARENT,
+                    activeTheme.keySpecialPressedColor, dp(10)));
         }
 
         boolean symOrNumpad = isSymbolsPanel || isNumpadPanel;
@@ -1724,7 +1835,7 @@ public class MyKeyboardService extends InputMethodService {
         }
 
         boolean showSuggestions = suggestionsEnabled && !isPasswordField && !isEmojiPanel
-                && !isClipboardPanel && !isTextEditPanel && !isNumpadPanel;
+                && !isClipboardPanel && !isTextEditPanel && !isNumpadPanel && !isVoicePanel;
         if (suggestionBar != null) {
             suggestionBar.setVisibility(showSuggestions ? View.VISIBLE : View.GONE);
         }
@@ -1749,6 +1860,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void toggleSymbolsPanel() {
         commitPendingAvro();
+        closeVoiceIfOpenNoRebuild();
         isEmojiPanel = false;
         isClipboardPanel = false;
         isTextEditPanel = false;
@@ -1767,6 +1879,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void openNumpadPanel() {
         commitPendingAvro();
+        closeVoiceIfOpenNoRebuild();
         isEmojiPanel = false;
         isClipboardPanel = false;
         isTextEditPanel = false;
@@ -1779,6 +1892,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void openTextEditPanel() {
         commitPendingAvro();
+        closeVoiceIfOpenNoRebuild();
         isEmojiPanel = false;
         isClipboardPanel = false;
         isSymbolsPanel = false;
@@ -1821,6 +1935,7 @@ public class MyKeyboardService extends InputMethodService {
 
     private void switchToMode(Mode newMode) {
         commitPendingAvro();
+        closeVoiceIfOpenNoRebuild();
         currentMode = newMode;
         isShifted = false;
         isCapsLocked = false;
@@ -1840,7 +1955,28 @@ public class MyKeyboardService extends InputMethodService {
         refreshSuggestions();
     }
 
-    // ---- Voice Typing ----
+    // ---- Voice Typing (Continuous Live SpeechRecognizer + RecognizerIntent Fallback) ----
+
+    private final Runnable voiceSilenceCommitRunnable = () -> {
+        if (!isVoicePanel || !voiceListening) {
+            return;
+        }
+        if (voiceCurrentPartial != null && !voiceCurrentPartial.trim().isEmpty()) {
+            commitVoiceUtterance(voiceCurrentPartial);
+            if (voicePanelView != null) {
+                voicePanelView.setSlowPulse(true);
+            }
+        } else if (voicePanelView != null) {
+            voicePanelView.setSlowPulse(true);
+        }
+    };
+
+    private final Runnable voiceRestartRunnable = () -> {
+        if (!isVoicePanel || voiceUserStopped || !isInputViewShown()) {
+            return;
+        }
+        startVoiceListening(false);
+    };
 
     static void deliverVoiceResultIfActive() {
         WeakReference<MyKeyboardService> ref = activeServiceRef;
@@ -1860,14 +1996,79 @@ public class MyKeyboardService extends InputMethodService {
             return;
         }
         commitPendingAvro();
-        commitDirectText(spoken + " ");
-        lastSpaceTapTimeMs = 0L;
-        updateAutoCapitalization(true);
+        commitVoiceUtterance(spoken);
         refreshSuggestions();
     }
 
+    private boolean hasRecordAudioPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void onMicButtonTapped() {
+        if (isVoicePanel) {
+            closeVoicePanel(true);
+            return;
+        }
         commitPendingAvro();
+        if (micOptionsStrip != null) {
+            micOptionsStrip.setVisibility(View.GONE);
+        }
+        openVoicePanel();
+    }
+
+    private void openVoicePanel() {
+        // Fallback to RecognizerIntent screen if device lacks SpeechRecognizer service
+        boolean recognizerAvailable = false;
+        try {
+            recognizerAvailable = SpeechRecognizer.isRecognitionAvailable(this);
+        } catch (Exception ignored) {
+            recognizerAvailable = false;
+        }
+        if (!recognizerAvailable && hasRecordAudioPermission()) {
+            launchFallbackVoiceIntent();
+            return;
+        }
+        if (!recognizerAvailable && !hasRecordAudioPermission()) {
+            // Still allow opening panel with clear permission button if permission missing
+            showVoicePanelUi();
+            if (voicePanelView != null) {
+                voicePanelView.showPermissionDeniedState();
+            }
+            return;
+        }
+
+        showVoicePanelUi();
+        voiceNoMatchRetries = 0;
+        voiceUserStopped = false;
+        voiceCurrentPartial = "";
+        voiceLastFinal = "";
+        if (voicePanelView != null) {
+            voicePanelView.setActiveLanguage(KeyboardPrefs.getVoiceLanguage(this));
+            voicePanelView.setPartialPreview("");
+        }
+
+        if (!hasRecordAudioPermission()) {
+            if (voicePanelView != null) {
+                voicePanelView.showPermissionDeniedState();
+            }
+            return;
+        }
+        startVoiceListening(true);
+    }
+
+    private void showVoicePanelUi() {
+        isEmojiPanel = false;
+        isClipboardPanel = false;
+        isTextEditPanel = false;
+        isSymbolsPanel = false;
+        isNumpadPanel = false;
+        isVoicePanel = true;
+        updateToolbarState();
+        rebuildKeyboardBody();
+    }
+
+    private void launchFallbackVoiceIntent() {
         try {
             Intent intent = new Intent(this, VoiceInputActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1877,6 +2078,468 @@ public class MyKeyboardService extends InputMethodService {
         }
     }
 
+    private void openAppPermissionSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.fromParts("package", getPackageName(), null));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.voice_status_permission_needed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void setVoiceKeepAwake(boolean awake) {
+        if (rootFrame != null) {
+            rootFrame.setKeepScreenOn(awake);
+        }
+        if (voicePanelView != null) {
+            voicePanelView.setKeepScreenOn(awake);
+        }
+    }
+
+    private void startVoiceListening(boolean resetUi) {
+        if (!isVoicePanel || !hasRecordAudioPermission()) {
+            return;
+        }
+        repeatHandler.removeCallbacks(voiceRestartRunnable);
+        repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+        voiceUserStopped = false;
+
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                speechRecognizer.setRecognitionListener(voiceRecognitionListener);
+            }
+        } catch (Exception e) {
+            closeVoicePanel(false);
+            launchFallbackVoiceIntent();
+            return;
+        }
+
+        String lang = KeyboardPrefs.getVoiceLanguage(this);
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L);
+
+        try {
+            voiceListening = true;
+            setVoiceKeepAwake(true);
+            if (voicePanelView != null) {
+                voicePanelView.setActiveLanguage(lang);
+                voicePanelView.setListeningState(true);
+                voicePanelView.setSlowPulse(false);
+                if (resetUi) {
+                    voicePanelView.clearActionPill();
+                }
+            }
+            speechRecognizer.startListening(intent);
+        } catch (Exception e) {
+            voiceListening = false;
+            setVoiceKeepAwake(false);
+            destroySpeechRecognizer();
+            if (voicePanelView != null) {
+                voicePanelView.showRetryError(getString(R.string.voice_status_audio_error));
+            }
+        }
+    }
+
+    private void stopVoiceListeningOnly(boolean showStopped) {
+        repeatHandler.removeCallbacks(voiceRestartRunnable);
+        repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+        voiceListening = false;
+        setVoiceKeepAwake(false);
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.stopListening();
+            } catch (Exception ignored) {
+            }
+            try {
+                speechRecognizer.cancel();
+            } catch (Exception ignored) {
+            }
+        }
+        if (showStopped && voicePanelView != null) {
+            voicePanelView.showStoppedState();
+        }
+    }
+
+    private void destroySpeechRecognizer() {
+        if (speechRecognizer != null) {
+            try {
+                speechRecognizer.cancel();
+            } catch (Exception ignored) {
+            }
+            try {
+                speechRecognizer.destroy();
+            } catch (Exception ignored) {
+            }
+            speechRecognizer = null;
+        }
+    }
+
+    private void stopVoiceListeningAndDestroy() {
+        voiceUserStopped = true;
+        stopVoiceListeningOnly(false);
+        destroySpeechRecognizer();
+    }
+
+    private void closeVoiceIfOpenNoRebuild() {
+        if (isVoicePanel || voiceListening) {
+            voiceUserStopped = true;
+            commitCurrentVoicePartialIfAny();
+            stopVoiceListeningAndDestroy();
+            isVoicePanel = false;
+        }
+    }
+
+    private void closeVoicePanel(boolean commitPartial) {
+        voiceUserStopped = true;
+        if (commitPartial) {
+            commitCurrentVoicePartialIfAny();
+        } else {
+            clearVoiceComposingInField(false);
+        }
+        stopVoiceListeningAndDestroy();
+        isVoicePanel = false;
+        if (voicePanelView != null) {
+            voicePanelView.showStoppedState();
+        }
+        updateToolbarState();
+        rebuildKeyboardBody();
+        refreshSuggestions();
+    }
+
+    private void commitCurrentVoicePartialIfAny() {
+        repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+        if (voiceCurrentPartial != null && !voiceCurrentPartial.trim().isEmpty()) {
+            String pending = voiceCurrentPartial;
+            voiceCurrentPartial = "";
+            commitVoiceUtterance(pending);
+        } else {
+            clearVoiceComposingInField(true);
+        }
+    }
+
+    private void clearVoiceComposingInField(boolean finishOnly) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null && voiceHasComposing) {
+            if (finishOnly) {
+                ic.finishComposingText();
+            } else {
+                ic.commitText("", 1);
+                ic.finishComposingText();
+            }
+        }
+        voiceHasComposing = false;
+        voiceCurrentPartial = "";
+    }
+
+    private void scheduleVoiceRestart(long delayMs) {
+        if (!isVoicePanel || voiceUserStopped || !isInputViewShown()) {
+            return;
+        }
+        repeatHandler.removeCallbacks(voiceRestartRunnable);
+        repeatHandler.postDelayed(voiceRestartRunnable, delayMs);
+    }
+
+    private void commitVoiceUtterance(String rawText) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || rawText == null || rawText.trim().isEmpty()) {
+            voiceCurrentPartial = "";
+            return;
+        }
+
+        String lang = KeyboardPrefs.getVoiceLanguage(this);
+        boolean isBangla = KeyboardPrefs.isBanglaVoiceLanguage(lang);
+
+        ic.beginBatchEdit();
+        if (voiceHasComposing) {
+            ic.commitText("", 1);
+            ic.finishComposingText();
+            voiceHasComposing = false;
+        }
+        voiceCurrentPartial = "";
+
+        CharSequence before = ic.getTextBeforeCursor(32, 0);
+        boolean capStart = !isBangla && autoCapitalEnabled && VoiceTextProcessor.shouldCapitalizeAfter(before);
+        List<VoiceTextProcessor.Action> actions =
+                VoiceTextProcessor.processUtterance(rawText, isBangla, capStart);
+
+        StringBuilder previewSb = new StringBuilder();
+        for (VoiceTextProcessor.Action action : actions) {
+            switch (action.type) {
+                case COMMIT_TEXT: {
+                    CharSequence curBefore = ic.getTextBeforeCursor(16, 0);
+                    String prefix = VoiceTextProcessor.computeCommitPrefixSpace(curBefore);
+                    ic.commitText(prefix + action.text + " ", 1);
+                    if (previewSb.length() > 0) {
+                        previewSb.append(' ');
+                    }
+                    previewSb.append(action.text);
+                    break;
+                }
+                case COMMIT_PUNCTUATION: {
+                    CharSequence curBefore = ic.getTextBeforeCursor(2, 0);
+                    if (curBefore != null && curBefore.length() > 0
+                            && curBefore.charAt(curBefore.length() - 1) == ' ') {
+                        ic.deleteSurroundingText(1, 0);
+                    }
+                    ic.commitText(action.text + " ", 1);
+                    previewSb.append(action.text);
+                    break;
+                }
+                case NEW_LINE:
+                    ic.commitText("\n", 1);
+                    break;
+                case SPACE:
+                    ic.commitText(" ", 1);
+                    break;
+                case DELETE_LAST_WORD:
+                    ic.endBatchEdit();
+                    handleWordBackspace();
+                    ic.beginBatchEdit();
+                    break;
+                case CLEAR_ALL:
+                    clearAllTextInField(ic);
+                    previewSb.setLength(0);
+                    break;
+            }
+        }
+        ic.endBatchEdit();
+
+        String shown = previewSb.toString().trim();
+        if (!shown.isEmpty()) {
+            voiceLastFinal = shown;
+            if (voicePanelView != null) {
+                voicePanelView.setFinalPreview(shown);
+            }
+        } else if (voicePanelView != null) {
+            voicePanelView.setPartialPreview("");
+        }
+        lastSpaceTapTimeMs = 0L;
+        updateAutoCapitalization(false);
+    }
+
+    private void clearAllTextInField(InputConnection ic) {
+        if (ic == null) {
+            return;
+        }
+        try {
+            ExtractedText extracted = ic.getExtractedText(new ExtractedTextRequest(), 0);
+            if (extracted != null && extracted.text != null) {
+                ic.setSelection(0, extracted.text.length());
+                ic.commitText("", 1);
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            ic.performContextMenuAction(android.R.id.selectAll);
+            ic.commitText("", 1);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private final RecognitionListener voiceRecognitionListener = new RecognitionListener() {
+        @Override
+        public void onReadyForSpeech(Bundle params) {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            voiceListening = true;
+            setVoiceKeepAwake(true);
+            if (voicePanelView != null) {
+                voicePanelView.setListeningState(true);
+            }
+        }
+
+        @Override
+        public void onBeginningOfSpeech() {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            if (voicePanelView != null) {
+                voicePanelView.setSlowPulse(false);
+            }
+        }
+
+        @Override
+        public void onRmsChanged(float rmsdB) {
+            if (isVoicePanel && voiceListening && voicePanelView != null) {
+                voicePanelView.updateRms(rmsdB);
+            }
+        }
+
+        @Override
+        public void onBufferReceived(byte[] buffer) {
+        }
+
+        @Override
+        public void onEndOfSpeech() {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            if (voicePanelView != null) {
+                voicePanelView.setSlowPulse(true);
+            }
+        }
+
+        @Override
+        public void onError(int error) {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+            voiceListening = false;
+
+            if (error == SpeechRecognizer.ERROR_CLIENT) {
+                // Usually caused by intentional cancel/restart — ignore silently
+                return;
+            }
+
+            if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                if (voiceCurrentPartial != null && !voiceCurrentPartial.trim().isEmpty()) {
+                    commitVoiceUtterance(voiceCurrentPartial);
+                    voiceNoMatchRetries = 0;
+                    scheduleVoiceRestart(VOICE_RESTART_DELAY_MS);
+                    return;
+                }
+                if (voiceNoMatchRetries < VOICE_MAX_SILENT_RETRIES) {
+                    voiceNoMatchRetries++;
+                    scheduleVoiceRestart(VOICE_RESTART_DELAY_MS);
+                } else {
+                    setVoiceKeepAwake(false);
+                    destroySpeechRecognizer();
+                    if (voicePanelView != null) {
+                        voicePanelView.showRetryError(getString(R.string.voice_status_not_understood));
+                    }
+                }
+                return;
+            }
+
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                setVoiceKeepAwake(false);
+                destroySpeechRecognizer();
+                if (voicePanelView != null) {
+                    voicePanelView.showPermissionDeniedState();
+                }
+                return;
+            }
+
+            if (error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                setVoiceKeepAwake(false);
+                destroySpeechRecognizer();
+                if (voicePanelView != null) {
+                    voicePanelView.showRetryError(getString(R.string.voice_status_network_error));
+                }
+                return;
+            }
+
+            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                destroySpeechRecognizer();
+                if (voiceNoMatchRetries < VOICE_MAX_SILENT_RETRIES) {
+                    voiceNoMatchRetries++;
+                    scheduleVoiceRestart(VOICE_RESTART_BUSY_MS);
+                } else {
+                    setVoiceKeepAwake(false);
+                    if (voicePanelView != null) {
+                        voicePanelView.showRetryError(getString(R.string.voice_status_busy_error));
+                    }
+                }
+                return;
+            }
+
+            setVoiceKeepAwake(false);
+            destroySpeechRecognizer();
+            int msgRes = (error == SpeechRecognizer.ERROR_AUDIO)
+                    ? R.string.voice_status_audio_error
+                    : R.string.voice_status_server_error;
+            if (voicePanelView != null) {
+                voicePanelView.showRetryError(getString(msgRes));
+            }
+        }
+
+        @Override
+        public void onResults(Bundle results) {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+            voiceListening = false;
+            voiceNoMatchRetries = 0;
+
+            ArrayList<String> matches = results != null
+                    ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    : null;
+            if (matches != null && !matches.isEmpty() && matches.get(0) != null
+                    && !matches.get(0).trim().isEmpty()) {
+                commitVoiceUtterance(matches.get(0));
+            } else if (voiceCurrentPartial != null && !voiceCurrentPartial.trim().isEmpty()) {
+                commitVoiceUtterance(voiceCurrentPartial);
+            } else {
+                clearVoiceComposingInField(true);
+            }
+
+            // Automatically restart listening for continuous paragraph dictation
+            if (voicePanelView != null) {
+                voicePanelView.setSlowPulse(false);
+            }
+            scheduleVoiceRestart(VOICE_RESTART_AFTER_FINAL_MS);
+        }
+
+        @Override
+        public void onPartialResults(Bundle partialResults) {
+            if (!isVoicePanel || voiceUserStopped) {
+                return;
+            }
+            ArrayList<String> matches = partialResults != null
+                    ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    : null;
+            if (matches == null || matches.isEmpty() || matches.get(0) == null) {
+                return;
+            }
+            String partial = matches.get(0).trim();
+            if (partial.isEmpty()) {
+                return;
+            }
+            voiceCurrentPartial = partial;
+            voiceNoMatchRetries = 0;
+
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) {
+                CharSequence curBefore = ic.getTextBeforeCursor(16, 0);
+                boolean isBn = KeyboardPrefs.isBanglaVoiceLanguage(KeyboardPrefs.getVoiceLanguage(MyKeyboardService.this));
+                String displayPartial = (!isBn && autoCapitalEnabled && VoiceTextProcessor.shouldCapitalizeAfter(curBefore))
+                        ? VoiceTextProcessor.applySmartCapitalization(partial, true)
+                        : partial;
+                ic.setComposingText(displayPartial, 1);
+                voiceHasComposing = true;
+                if (voicePanelView != null) {
+                    voicePanelView.setPartialPreview(displayPartial);
+                    voicePanelView.setSlowPulse(false);
+                }
+            } else if (voicePanelView != null) {
+                voicePanelView.setPartialPreview(partial);
+                voicePanelView.setSlowPulse(false);
+            }
+
+            // Reset 2.5s silence timer on every live partial update
+            repeatHandler.removeCallbacks(voiceSilenceCommitRunnable);
+            repeatHandler.postDelayed(voiceSilenceCommitRunnable, VOICE_SILENCE_COMMIT_MS);
+        }
+
+        @Override
+        public void onEvent(int eventType, Bundle params) {
+        }
+    };
+
     private void toggleVoiceLanguage() {
         String nextLang = KeyboardPrefs.toggleVoiceLanguage(this);
         boolean isBn = KeyboardPrefs.isBanglaVoiceLanguage(nextLang);
@@ -1885,13 +2548,23 @@ public class MyKeyboardService extends InputMethodService {
                 isBn ? R.string.voice_lang_switched_bn : R.string.voice_lang_switched_en,
                 Toast.LENGTH_SHORT
         ).show();
+        if (voicePanelView != null) {
+            voicePanelView.setActiveLanguage(nextLang);
+        }
+        if (isVoicePanel && hasRecordAudioPermission()) {
+            commitCurrentVoicePartialIfAny();
+            voiceNoMatchRetries = 0;
+            stopVoiceListeningOnly(false);
+            startVoiceListening(true);
+        }
     }
 
     // ---- Body builder ----
 
     private void rebuildKeyboardBody() {
         if (keysContainer == null || emojiPanelView == null
-                || clipboardPanelView == null || numpadPanelView == null || textEditPanelView == null) {
+                || clipboardPanelView == null || numpadPanelView == null
+                || textEditPanelView == null || voicePanelView == null) {
             return;
         }
 
@@ -1900,11 +2573,23 @@ public class MyKeyboardService extends InputMethodService {
         dismissKeyPopup();
         dismissStripPopup();
 
+        if (isVoicePanel) {
+            keysContainer.setVisibility(View.GONE);
+            emojiPanelView.setVisibility(View.GONE);
+            clipboardPanelView.setVisibility(View.GONE);
+            numpadPanelView.setVisibility(View.GONE);
+            textEditPanelView.setVisibility(View.GONE);
+            voicePanelView.setVisibility(View.VISIBLE);
+            applyPanelHeights();
+            return;
+        }
+
         if (isTextEditPanel) {
             keysContainer.setVisibility(View.GONE);
             emojiPanelView.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.GONE);
+            voicePanelView.setVisibility(View.GONE);
             textEditPanelView.setVisibility(View.VISIBLE);
             applyPanelHeights();
             return;
@@ -1915,6 +2600,7 @@ public class MyKeyboardService extends InputMethodService {
             emojiPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.GONE);
             textEditPanelView.setVisibility(View.GONE);
+            voicePanelView.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.VISIBLE);
             applyPanelHeights();
             clipboardPanelView.refresh();
@@ -1926,6 +2612,7 @@ public class MyKeyboardService extends InputMethodService {
             clipboardPanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.GONE);
             textEditPanelView.setVisibility(View.GONE);
+            voicePanelView.setVisibility(View.GONE);
             emojiPanelView.setVisibility(View.VISIBLE);
             applyPanelHeights();
             emojiPanelView.openAndRefresh();
@@ -1937,6 +2624,7 @@ public class MyKeyboardService extends InputMethodService {
             emojiPanelView.setVisibility(View.GONE);
             clipboardPanelView.setVisibility(View.GONE);
             textEditPanelView.setVisibility(View.GONE);
+            voicePanelView.setVisibility(View.GONE);
             numpadPanelView.setVisibility(View.VISIBLE);
             numpadPanelView.updateModeAndScale(currentMode, heightPercent, keySizePercent);
             return;
@@ -1946,6 +2634,7 @@ public class MyKeyboardService extends InputMethodService {
         clipboardPanelView.setVisibility(View.GONE);
         textEditPanelView.setVisibility(View.GONE);
         numpadPanelView.setVisibility(View.GONE);
+        voicePanelView.setVisibility(View.GONE);
         keysContainer.setVisibility(View.VISIBLE);
         keysContainer.removeAllViews();
         activeLetterSlots.clear();
@@ -2511,6 +3200,7 @@ public class MyKeyboardService extends InputMethodService {
         emojiBtn.setLayoutParams(emojiLp);
         attachActionKeyTouch(emojiBtn, () -> {
             commitPendingAvro();
+            closeVoiceIfOpenNoRebuild();
             isSymbolsPanel = false;
             isClipboardPanel = false;
             isTextEditPanel = false;

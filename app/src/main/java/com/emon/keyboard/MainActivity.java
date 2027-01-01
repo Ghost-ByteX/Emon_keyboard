@@ -1,10 +1,14 @@
 package com.emon.keyboard;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.TypedValue;
@@ -18,6 +22,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -61,6 +66,30 @@ public class MainActivity extends Activity {
             return;
         }
         rebuildScreen();
+        maybeAskMicPermissionFirstTime();
+    }
+
+    private static final int REQ_RECORD_AUDIO = 4101;
+
+    private void maybeAskMicPermissionFirstTime() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (KeyboardPrefs.hasAskedMicPermission(this)) {
+            return;
+        }
+        KeyboardPrefs.setAskedMicPermission(this, true);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.voice_perm_dialog_title)
+                .setMessage(R.string.voice_perm_dialog_body)
+                .setPositiveButton(R.string.voice_perm_dialog_allow, (d, w) -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+                    }
+                })
+                .setNegativeButton(R.string.voice_perm_dialog_later, null)
+                .show();
     }
 
     @Override

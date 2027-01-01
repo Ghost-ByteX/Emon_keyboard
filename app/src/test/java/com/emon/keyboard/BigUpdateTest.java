@@ -38,7 +38,7 @@ public class BigUpdateTest {
 
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
-        assertEquals(40, BuildConfig.VERSION_CODE);
+        assertEquals(41, BuildConfig.VERSION_CODE);
         assertEquals("4.0", BuildConfig.VERSION_NAME);
     }
 

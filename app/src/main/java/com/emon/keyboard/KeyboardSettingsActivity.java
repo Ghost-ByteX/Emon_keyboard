@@ -1,11 +1,16 @@
 package com.emon.keyboard;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -13,6 +18,8 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -31,6 +38,7 @@ public class KeyboardSettingsActivity extends Activity {
 
     private static final int REQ_EXPORT_BACKUP = 5201;
     private static final int REQ_IMPORT_BACKUP = 5202;
+    private static final int REQ_RECORD_AUDIO = 5203;
 
     private SettingsUiHelper.Palette palette;
 
@@ -38,6 +46,20 @@ public class KeyboardSettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        buildUi();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_RECORD_AUDIO) {
+            buildUi();
+        }
     }
 
     private void buildUi() {
@@ -121,6 +143,40 @@ public class KeyboardSettingsActivity extends Activity {
         addVoicePill(voiceRow, "বাংলা", KeyboardPrefs.VOICE_LANG_BN, activeVoice);
         addVoicePill(voiceRow, "English", KeyboardPrefs.VOICE_LANG_EN, activeVoice);
         modesCard.addView(voiceRow);
+        modesCard.addView(SettingsUiHelper.createDivider(this, palette, 10, 8));
+
+        boolean hasMicPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+        LinearLayout permRow = new LinearLayout(this);
+        permRow.setTag("settings_mic_permission_row");
+        permRow.setOrientation(LinearLayout.HORIZONTAL);
+        permRow.setGravity(Gravity.CENTER_VERTICAL);
+        permRow.setMinimumHeight(SettingsUiHelper.dp(this, 48));
+
+        LinearLayout permTextCol = new LinearLayout(this);
+        permTextCol.setOrientation(LinearLayout.VERTICAL);
+        TextView tvPermTitle = new TextView(this);
+        tvPermTitle.setText(R.string.voice_perm_status_title);
+        tvPermTitle.setTextColor(palette.textPrimary);
+        tvPermTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tvPermTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        permTextCol.addView(tvPermTitle);
+        TextView tvPermSub = new TextView(this);
+        tvPermSub.setText(hasMicPerm ? R.string.voice_perm_status_granted : R.string.voice_perm_status_denied);
+        tvPermSub.setTextColor(hasMicPerm ? palette.emerald : palette.orange);
+        tvPermSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        permTextCol.addView(tvPermSub);
+        permRow.addView(permTextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (!hasMicPerm) {
+            Button btnGrantMic = SettingsUiHelper.createPrimaryButton(
+                    this, getString(R.string.voice_btn_open_permission), palette);
+            btnGrantMic.setTag("settings_mic_permission_button");
+            btnGrantMic.setOnClickListener(v -> promptMicPermission());
+            permRow.addView(btnGrantMic, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        modesCard.addView(permRow);
         content.addView(modesCard);
 
         // App Theme (Dark / Light / Auto) Card
@@ -196,6 +252,28 @@ public class KeyboardSettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, SettingsUiHelper.dp(this, 44), 1f);
         lp.setMargins(SettingsUiHelper.dp(this, 3), 0, SettingsUiHelper.dp(this, 3), 0);
         row.addView(pill, lp);
+    }
+
+    private void promptMicPermission() {
+        KeyboardPrefs.setAskedMicPermission(this, true);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.voice_perm_dialog_title)
+                .setMessage(R.string.voice_perm_dialog_body)
+                .setPositiveButton(R.string.voice_perm_dialog_allow, (d, w) -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+                    }
+                })
+                .setNeutralButton(R.string.home_grid_settings, (d, w) -> {
+                    try {
+                        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(Uri.fromParts("package", getPackageName(), null));
+                        startActivity(intent);
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.voice_perm_dialog_later, null)
+                .show();
     }
 
     private void addThemeModePill(LinearLayout row, String label, String mode, String activeMode) {

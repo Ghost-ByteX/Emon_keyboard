@@ -345,4 +345,33 @@
 
     <string name="setting_letter_symbol_title">অক্ষরে লং প্রেস symbol</string>
     <string name="setting_letter_symbol_desc">EN, Avro ও বাংলায় অক্ষর ধরে রাখলে চিহ্ন বসবে (@, #, ৳, %, !, ?)</string>
+
+    <!-- Live Continuous Voice Typing Panel -->
+    <string name="voice_status_listening">শুনছি, বলুন...</string>
+    <string name="voice_status_stopped">থামানো হয়েছে</string>
+    <string name="voice_status_not_understood">বুঝতে পারিনি, আবার বলুন</string>
+    <string name="voice_status_network_error">ইন্টারনেট সংযোগ নেই, নেটওয়ার্ক চেক করে আবার চেষ্টা করুন</string>
+    <string name="voice_status_audio_error">মাইক্রোফোন সমস্যা হচ্ছে, আবার চেষ্টা করুন</string>
+    <string name="voice_status_server_error">ভয়েস সার্ভারে সমস্যা, একটু পরে আবার চেষ্টা করুন</string>
+    <string name="voice_status_busy_error">ভয়েস সার্ভিস ব্যস্ত, আবার চেষ্টা করুন</string>
+    <string name="voice_status_permission_needed">ভয়েস টাইপিংয়ের জন্য মাইক্রোফোন অনুমতি প্রয়োজন</string>
+    <string name="voice_preview_placeholder">এখানে আপনার কথা লাইভ দেখাবে...</string>
+    <string name="voice_btn_retry">আবার চেষ্টা করুন</string>
+    <string name="voice_btn_open_permission">অনুমতি দিন</string>
+    <string name="voice_btn_done">✓</string>
+    <string name="voice_btn_close">✕</string>
+    <string name="voice_btn_delete_word">⌫</string>
+    <string name="voice_lang_bn_label">বাংলা</string>
+    <string name="voice_lang_en_label">EN</string>
+    <string name="cd_voice_panel_close">ভয়েস প্যানেল বন্ধ করুন</string>
+    <string name="cd_voice_panel_done">ভয়েস টাইপিং শেষ করুন</string>
+    <string name="cd_voice_panel_delete_word">শেষ শব্দ মুছুন</string>
+    <string name="cd_voice_panel_mic_toggle">ভয়েস শোনা বন্ধ বা চালু করুন</string>
+    <string name="voice_perm_dialog_title">মাইক্রোফোন অনুমতি</string>
+    <string name="voice_perm_dialog_body">লাইভ ভয়েস টাইপিং ব্যবহার করতে মাইক্রোফোন অনুমতি প্রয়োজন। আপনার কথা সরাসরি লেখায় রূপান্তর করতে এটি ব্যবহৃত হয় এবং কোনো অডিও সংরক্ষণ করা হয় না।</string>
+    <string name="voice_perm_dialog_allow">অনুমতি দিন</string>
+    <string name="voice_perm_dialog_later">পরে</string>
+    <string name="voice_perm_status_title">মাইক্রোফোন অনুমতি</string>
+    <string name="voice_perm_status_granted">অনুমতি চালু আছে ✓</string>
+    <string name="voice_perm_status_denied">লাইভ ভয়েস টাইপিংয়ের জন্য অনুমতি দিন</string>
 </resources>

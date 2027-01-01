@@ -47,6 +47,7 @@ public final class KeyboardPrefs {
     // Voice typing, Personal dictionary, One-hand mode preferences
     public static final String KEY_VOICE_LANG = "kb_voice_lang_v2";
     public static final String KEY_PENDING_VOICE_TEXT = "kb_pending_voice_text";
+    public static final String KEY_MIC_PERM_ASKED = "kb_mic_perm_asked";
     public static final String VOICE_LANG_BN = "bn-BD";
     public static final String VOICE_LANG_EN = "en-US";
 
@@ -734,6 +735,14 @@ public final class KeyboardPrefs {
             prefs.edit().remove(KEY_PENDING_VOICE_TEXT).commit();
         }
         return text;
+    }
+
+    public static boolean hasAskedMicPermission(Context context) {
+        return getPrefs(context).getBoolean(KEY_MIC_PERM_ASKED, false);
+    }
+
+    public static void setAskedMicPermission(Context context, boolean asked) {
+        getPrefs(context).edit().putBoolean(KEY_MIC_PERM_ASKED, asked).commit();
     }
 
     // ---- One-Hand Mode ----
