@@ -65,7 +65,7 @@ public class DeveloperInfoActivity extends Activity {
         heroCard.addView(appName);
 
         TextView ver = new TextView(this);
-        ver.setText(getString(R.string.version_label_format, BuildConfig.VERSION_NAME));
+        ver.setText(getString(R.string.version_label_format, AppVersionHelper.getVersionName(this)));
         ver.setTextColor(palette.tealBright);
         ver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         ver.setTypeface(Typeface.DEFAULT_BOLD);

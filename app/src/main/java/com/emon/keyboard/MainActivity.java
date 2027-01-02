@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
 
         TextView tvVersionBadge = new TextView(this);
         tvVersionBadge.setTag("hero_version_badge");
-        tvVersionBadge.setText(getString(R.string.version_label_format, BuildConfig.VERSION_NAME));
+        tvVersionBadge.setText(getString(R.string.version_label_format, AppVersionHelper.getVersionName(this)));
         tvVersionBadge.setTextColor(palette.tealBright);
         tvVersionBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         tvVersionBadge.setTypeface(Typeface.DEFAULT_BOLD);

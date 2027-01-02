@@ -18,8 +18,8 @@ android {
     minSdk = 24
     targetSdk = 37
     // versionCode must increase on every update.
-    versionCode = 42
-    versionName = "4.2"
+    versionCode = 43
+    versionName = "4.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

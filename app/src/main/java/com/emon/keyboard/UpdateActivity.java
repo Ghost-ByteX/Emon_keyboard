@@ -17,13 +17,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Update Check sub-page showing current version, live GitHub release check,
- * and an always-visible direct APK download link.
+ * Update Check sub-page reading installed versionName/versionCode dynamically from PackageManager,
+ * comparing against the latest GitHub release versionCode, and opening a cache-busted direct APK download URL.
  */
 public class UpdateActivity extends Activity {
 
     private SettingsUiHelper.Palette palette;
     private String renderedThemeMode = "";
+    private TextView tvVersionBadge;
     private TextView tvComparison;
     private TextView tvStatusMessage;
     private Button btnCheckUpdate;
@@ -39,12 +40,16 @@ public class UpdateActivity extends Activity {
         super.onResume();
         if (!KeyboardPrefs.getAppThemeMode(this).equals(renderedThemeMode)) {
             rebuildScreen();
+            return;
         }
+        refreshInstalledVersionLabels();
     }
 
     private void rebuildScreen() {
         renderedThemeMode = KeyboardPrefs.getAppThemeMode(this);
         palette = SettingsUiHelper.setupEdgeToEdge(this);
+
+        AppVersionHelper.VersionInfo installed = AppVersionHelper.getInstalledVersion(this);
 
         LinearLayout col = new LinearLayout(this);
         View root = SettingsUiHelper.buildSubPageScaffold(
@@ -52,25 +57,25 @@ public class UpdateActivity extends Activity {
 
         LinearLayout card = SettingsUiHelper.createCard(this, palette);
 
-        TextView versionBadge = new TextView(this);
-        versionBadge.setTag("update_version_badge");
-        versionBadge.setText(getString(R.string.version_label_format, BuildConfig.VERSION_NAME));
-        versionBadge.setTextColor(palette.tealBright);
-        versionBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        versionBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        versionBadge.setGravity(Gravity.CENTER);
-        versionBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
-        versionBadge.setBackground(SettingsUiHelper.createRounded(
+        tvVersionBadge = new TextView(this);
+        tvVersionBadge.setTag("update_version_badge");
+        tvVersionBadge.setText(getString(R.string.version_label_format, installed.versionName));
+        tvVersionBadge.setTextColor(palette.tealBright);
+        tvVersionBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tvVersionBadge.setTypeface(Typeface.DEFAULT_BOLD);
+        tvVersionBadge.setGravity(Gravity.CENTER);
+        tvVersionBadge.setPadding(dp(14), dp(6), dp(14), dp(6));
+        tvVersionBadge.setBackground(SettingsUiHelper.createRounded(
                 KeyboardTheme.applyOpacity(palette.tealBright, 16), Color.TRANSPARENT, dp(14)));
         LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         badgeLp.gravity = Gravity.CENTER_HORIZONTAL;
         badgeLp.setMargins(0, dp(4), 0, dp(14));
-        card.addView(versionBadge, badgeLp);
+        card.addView(tvVersionBadge, badgeLp);
 
         tvComparison = new TextView(this);
         tvComparison.setTag("update_comparison_text");
-        tvComparison.setText(getString(R.string.version_current_only_format, BuildConfig.VERSION_NAME));
+        tvComparison.setText(getString(R.string.version_current_only_format, installed.versionName));
         tvComparison.setTextColor(palette.textPrimary);
         tvComparison.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         tvComparison.setTypeface(Typeface.DEFAULT_BOLD);
@@ -98,12 +103,22 @@ public class UpdateActivity extends Activity {
         Button btnDirectApk = SettingsUiHelper.createSecondaryButton(
                 this, getString(R.string.btn_download_latest_apk), palette);
         btnDirectApk.setTag("direct_apk_download_button");
-        btnDirectApk.setOnClickListener(v -> openUrl(UpdateChecker.DIRECT_APK_DOWNLOAD_URL));
+        btnDirectApk.setOnClickListener(v -> openUrl(UpdateChecker.getDirectDownloadUrlWithCacheBuster()));
         card.addView(btnDirectApk, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         col.addView(card);
         setContentView(root);
+    }
+
+    private void refreshInstalledVersionLabels() {
+        AppVersionHelper.VersionInfo installed = AppVersionHelper.getInstalledVersion(this);
+        if (tvVersionBadge != null) {
+            tvVersionBadge.setText(getString(R.string.version_label_format, installed.versionName));
+        }
+        if (tvComparison != null && (tvStatusMessage == null || tvStatusMessage.getVisibility() != View.VISIBLE)) {
+            tvComparison.setText(getString(R.string.version_current_only_format, installed.versionName));
+        }
     }
 
     private void runUpdateCheck() {
@@ -115,29 +130,14 @@ public class UpdateActivity extends Activity {
         tvStatusMessage.setTextColor(palette.textSecondary);
         tvStatusMessage.setText(R.string.update_checking);
 
-        UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME, new UpdateChecker.Callback() {
+        AppVersionHelper.VersionInfo installed = AppVersionHelper.getInstalledVersion(this);
+        UpdateChecker.checkLatestRelease(installed.versionCode, installed.versionName, new UpdateChecker.Callback() {
             @Override
             public void onResult(UpdateChecker.ReleaseInfo info) {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
-                if (btnCheckUpdate != null) {
-                    btnCheckUpdate.setEnabled(true);
-                    btnCheckUpdate.setAlpha(1f);
-                }
-                tvComparison.setText(getString(
-                        R.string.version_comparison_format,
-                        BuildConfig.VERSION_NAME,
-                        info.versionName
-                ));
-                if (info.isNewer) {
-                    tvStatusMessage.setTextColor(palette.emerald);
-                    tvStatusMessage.setText(R.string.update_banner_available);
-                    showUpdateDialog(info);
-                } else {
-                    tvStatusMessage.setTextColor(palette.tealBright);
-                    tvStatusMessage.setText(R.string.update_up_to_date);
-                }
+                applyReleaseResult(info);
             }
 
             @Override
@@ -155,16 +155,42 @@ public class UpdateActivity extends Activity {
         });
     }
 
-    private void showUpdateDialog(UpdateChecker.ReleaseInfo info) {
-        String downloadUrl = UpdateChecker.isSafeHttpsUrl(info.downloadUrl)
+    void applyReleaseResult(UpdateChecker.ReleaseInfo info) {
+        if (btnCheckUpdate != null) {
+            btnCheckUpdate.setEnabled(true);
+            btnCheckUpdate.setAlpha(1f);
+        }
+        AppVersionHelper.VersionInfo installed = AppVersionHelper.getInstalledVersion(this);
+        if (tvVersionBadge != null) {
+            tvVersionBadge.setText(getString(R.string.version_label_format, installed.versionName));
+        }
+        tvComparison.setText(getString(
+                R.string.version_comparison_format,
+                installed.versionName,
+                info.versionName
+        ));
+        tvStatusMessage.setVisibility(View.VISIBLE);
+        if (info.isNewer) {
+            tvStatusMessage.setTextColor(palette.emerald);
+            tvStatusMessage.setText(R.string.update_banner_available);
+            showUpdateDialog(info, installed.versionName);
+        } else {
+            tvStatusMessage.setTextColor(palette.tealBright);
+            tvStatusMessage.setText(R.string.update_up_to_date);
+        }
+    }
+
+    private void showUpdateDialog(UpdateChecker.ReleaseInfo info, String installedVersionName) {
+        String baseUrl = UpdateChecker.isSafeApkUrl(info.downloadUrl)
                 ? info.downloadUrl
                 : UpdateChecker.DIRECT_APK_DOWNLOAD_URL;
+        String downloadUrl = UpdateChecker.withCacheBuster(baseUrl);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.update_dialog_title)
                 .setMessage(getString(
                         R.string.update_dialog_message_format,
                         info.versionName,
-                        BuildConfig.VERSION_NAME
+                        installedVersionName
                 ))
                 .setPositiveButton(R.string.update_btn_download, (d, w) -> openUrl(downloadUrl))
                 .setNegativeButton(R.string.update_btn_later, null)
@@ -172,15 +198,13 @@ public class UpdateActivity extends Activity {
     }
 
     private void openUrl(String url) {
-        if (!UpdateChecker.isSafeHttpsUrl(url)) {
-            return;
-        }
+        String safeUrl = UpdateChecker.isSafeHttpsUrl(url) ? url : UpdateChecker.getDirectDownloadUrlWithCacheBuster();
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
         } catch (Exception e) {
-            Toast.makeText(this, url, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, safeUrl, Toast.LENGTH_SHORT).show();
         }
     }
 

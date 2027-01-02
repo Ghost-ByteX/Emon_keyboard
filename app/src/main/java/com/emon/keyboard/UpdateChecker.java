@@ -16,10 +16,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Checks GitHub Releases API for newer versions of Ghost-ByteX/Emon_keyboard.
- * Works on both WiFi and mobile data using HTTPS with explicit User-Agent and Accept headers.
+ * Compares installed versionCode against remote release versionCode when available,
+ * uses cache-busting for both API checks and direct APK downloads, and strictly avoids
+ * non-APK (.zip) download targets.
  */
 public final class UpdateChecker {
 
@@ -32,6 +36,9 @@ public final class UpdateChecker {
     public static final String HEADER_USER_AGENT = "EMON-KEYBOARD";
     public static final String HEADER_ACCEPT = "application/vnd.github+json";
     public static final String PREFERRED_APK_ASSET_NAME = "EMON-KEYBOARD.apk";
+
+    private static final Pattern VERSION_CODE_PATTERN =
+            Pattern.compile("(?i)(?:version_?code|versionCode)\\s*[:=]\\s*(\\d+)");
 
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 15000;
@@ -48,11 +55,17 @@ public final class UpdateChecker {
 
     public static final class ReleaseInfo {
         public final String versionName;
+        public final long versionCode;
         public final String downloadUrl;
         public final boolean isNewer;
 
         public ReleaseInfo(String versionName, String downloadUrl, boolean isNewer) {
+            this(versionName, -1L, downloadUrl, isNewer);
+        }
+
+        public ReleaseInfo(String versionName, long versionCode, String downloadUrl, boolean isNewer) {
             this.versionName = versionName;
+            this.versionCode = versionCode;
             this.downloadUrl = downloadUrl;
             this.isNewer = isNewer;
         }
@@ -66,11 +79,11 @@ public final class UpdateChecker {
     private UpdateChecker() {
     }
 
-    public static void checkLatestRelease(String currentVersionName, Callback callback) {
+    public static void checkLatestRelease(long currentVersionCode, String currentVersionName, Callback callback) {
         EXECUTOR.execute(() -> {
             HttpURLConnection conn = null;
             try {
-                URL url = new URL(LATEST_RELEASE_API);
+                URL url = new URL(withCacheBuster(LATEST_RELEASE_API));
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -80,11 +93,13 @@ public final class UpdateChecker {
                 // GitHub API blocks requests without a User-Agent header.
                 conn.setRequestProperty("User-Agent", HEADER_USER_AGENT);
                 conn.setRequestProperty("Accept", HEADER_ACCEPT);
+                conn.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate");
+                conn.setRequestProperty("Pragma", "no-cache");
 
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_NOT_FOUND) {
                     logInfo("No published GitHub release found (HTTP 404); treating as up to date.");
-                    ReleaseInfo none = new ReleaseInfo(currentVersionName, "", false);
+                    ReleaseInfo none = new ReleaseInfo(currentVersionName, currentVersionCode, "", false);
                     postToMain(() -> callback.onResult(none));
                     return;
                 }
@@ -97,9 +112,12 @@ public final class UpdateChecker {
                 }
 
                 String responseBody = readStreamSafely(conn.getInputStream(), 256 * 1024);
-                ReleaseInfo info = parseReleaseJson(responseBody, currentVersionName);
+                ReleaseInfo info = parseReleaseJson(responseBody, currentVersionCode, currentVersionName);
                 logInfo("Update check succeeded: remote=" + info.versionName
-                        + ", local=" + currentVersionName + ", isNewer=" + info.isNewer);
+                        + " (code=" + info.versionCode + ")"
+                        + ", local=" + currentVersionName
+                        + " (code=" + currentVersionCode + ")"
+                        + ", isNewer=" + info.isNewer);
                 postToMain(() -> callback.onResult(info));
             } catch (Exception e) {
                 String msg = formatExceptionError(e);
@@ -114,27 +132,61 @@ public final class UpdateChecker {
     }
 
     /**
-     * Parses a GitHub Releases API JSON response into a {@link ReleaseInfo}.
-     * Prefers the asset named {@code EMON-KEYBOARD.apk}, then any {@code .apk} asset, then {@code html_url}.
+     * Legacy helper delegating to {@link #parseReleaseJson(String, long, String)} with unknown local versionCode.
      */
     public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersionName) throws Exception {
+        return parseReleaseJson(jsonBody, -1L, currentVersionName);
+    }
+
+    /**
+     * Parses a GitHub Releases API JSON response into a {@link ReleaseInfo}.
+     * Prefers the asset named {@code EMON-KEYBOARD.apk}, then any {@code .apk} asset,
+     * otherwise {@link #DIRECT_APK_DOWNLOAD_URL} (never a {@code .zip} archive).
+     * When both remote and installed versionCodes are available, compares versionCodes strictly
+     * so popup only appears when {@code remoteVersionCode > currentVersionCode}.
+     */
+    public static ReleaseInfo parseReleaseJson(String jsonBody, long currentVersionCode, String currentVersionName)
+            throws Exception {
         if (jsonBody == null || jsonBody.trim().isEmpty()) {
             throw new IllegalStateException("Empty response body from GitHub API");
         }
         JSONObject json = new JSONObject(jsonBody);
         String tag = json.optString("tag_name", "").trim();
         String normalizedRemote = normalizeVersion(tag);
-        String htmlUrl = json.optString("html_url", "").trim();
-        String apkUrl = extractApkDownloadUrl(json);
-        String bestUrl = isSafeHttpsUrl(apkUrl) ? apkUrl : (isSafeHttpsUrl(htmlUrl) ? htmlUrl : "");
+        String body = json.optString("body", "");
+        long remoteVersionCode = extractVersionCode(body);
 
-        boolean newer = !normalizedRemote.isEmpty()
-                && compareVersions(normalizedRemote, currentVersionName) > 0;
+        String apkUrl = extractApkDownloadUrl(json);
+        String bestUrl = isSafeApkUrl(apkUrl) ? apkUrl : DIRECT_APK_DOWNLOAD_URL;
+
+        boolean newer;
+        if (remoteVersionCode > 0 && currentVersionCode > 0) {
+            newer = remoteVersionCode > currentVersionCode;
+        } else {
+            newer = !normalizedRemote.isEmpty()
+                    && compareVersions(normalizedRemote, currentVersionName) > 0;
+        }
         return new ReleaseInfo(
                 normalizedRemote.isEmpty() ? tag : normalizedRemote,
+                remoteVersionCode,
                 bestUrl,
                 newer
         );
+    }
+
+    public static long extractVersionCode(String releaseBody) {
+        if (releaseBody == null || releaseBody.isEmpty()) {
+            return -1L;
+        }
+        Matcher matcher = VERSION_CODE_PATTERN.matcher(releaseBody);
+        if (matcher.find()) {
+            try {
+                return Long.parseLong(matcher.group(1));
+            } catch (NumberFormatException ignored) {
+                return -1L;
+            }
+        }
+        return -1L;
     }
 
     private static String extractApkDownloadUrl(JSONObject releaseJson) {
@@ -150,7 +202,7 @@ public final class UpdateChecker {
             }
             String name = asset.optString("name", "").trim();
             String downloadUrl = asset.optString("browser_download_url", "").trim();
-            if (!isSafeHttpsUrl(downloadUrl)) {
+            if (!isSafeApkUrl(downloadUrl)) {
                 continue;
             }
             if (name.equalsIgnoreCase(PREFERRED_APK_ASSET_NAME)) {
@@ -161,6 +213,34 @@ public final class UpdateChecker {
             }
         }
         return fallbackApkUrl;
+    }
+
+    public static boolean isSafeApkUrl(String url) {
+        if (!isSafeHttpsUrl(url)) {
+            return false;
+        }
+        String path = url.toLowerCase(Locale.US);
+        int qIdx = path.indexOf('?');
+        if (qIdx >= 0) {
+            path = path.substring(0, qIdx);
+        }
+        return path.endsWith(".apk");
+    }
+
+    public static String withCacheBuster(String url) {
+        return withCacheBuster(url, System.currentTimeMillis());
+    }
+
+    public static String withCacheBuster(String url, long timestampMs) {
+        if (!isSafeHttpsUrl(url)) {
+            return url == null ? "" : url;
+        }
+        String sep = url.contains("?") ? "&" : "?";
+        return url + sep + "cb=" + timestampMs;
+    }
+
+    public static String getDirectDownloadUrlWithCacheBuster() {
+        return withCacheBuster(DIRECT_APK_DOWNLOAD_URL);
     }
 
     public static String formatHttpError(int statusCode, String errorBody) {

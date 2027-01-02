@@ -15,6 +15,8 @@ jobs:
       - name: Decode Keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > emon.keystore
       - run: chmod +x gradlew
+      - name: Clean stale release APK
+        run: rm -f EMON-KEYBOARD.apk app/build/outputs/apk/release/*.apk
       - name: Build Release APK
         env:
           KEYSTORE_PATH: ../emon.keystore
@@ -22,12 +24,41 @@ jobs:
           KEY_ALIAS: upload
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/*.apk EMON-KEYBOARD.apk
+      - name: Rename and Verify APK Version Metadata
+        run: |
+          APK_SRC=$(ls -1 app/build/outputs/apk/release/*.apk | head -n 1)
+          test -n "$APK_SRC"
+          cp "$APK_SRC" EMON-KEYBOARD.apk
+          ls -lh EMON-KEYBOARD.apk
+          AAPT=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name aapt2 -o -name aapt 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$AAPT" ]; then
+            BADGING=$("$AAPT" dump badging EMON-KEYBOARD.apk | head -n 5)
+            echo "$BADGING"
+            echo "$BADGING" | grep -q "versionCode='43'"
+            echo "$BADGING" | grep -q "versionName='4.3'"
+          else
+            echo "ERROR: aapt/aapt2 not found to verify APK version metadata"
+            exit 1
+          fi
+      - name: Remove conflicting existing release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete-asset v4.3 EMON-KEYBOARD.apk --yes || true
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.2
-          name: EMON KEYBOARD v4.2
+          tag_name: v4.3
+          name: EMON KEYBOARD v4.3
           make_latest: "true"
+          overwrite_files: true
+          body: |
+            EMON KEYBOARD v4.3
+            VERSION_NAME=4.3
+            VERSION_CODE=43
+
+            • ভার্সন ও আপডেট বাগ fix (PackageManager থেকে আসল ভার্সন পড়া)
+            • versionCode দিয়ে সঠিক আপডেট তুলনা ও cache-busting
+            • সরাসরি সর্বশেষ EMON-KEYBOARD.apk ডাউনলোড লিংক
+            • সমান বা নতুন ভার্সনে কোনো অপ্রয়োজনীয় আপডেট পপআপ নেই
           files: EMON-KEYBOARD.apk

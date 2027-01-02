@@ -61,7 +61,7 @@
     <string name="emoji_recent_empty">এখনো কোনো ইমোজি ব্যবহার করা হয়নি</string>
 
     <string name="btn_whats_new">What\'s New</string>
-    <string name="whats_new_title">EMON KEYBOARD 4.2 - নতুন কি আসলো?</string>
+    <string name="whats_new_title">EMON KEYBOARD %1$s - নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_features">• থিম ও নিজের ছবি\n• ফটো ক্রপ\n• ক্লিপবোর্ড পিন\n• ইউনিক ইমোজি\n• বাংলা সংখ্যা ও নম্বরপ্যাড\n• Avro ইংরেজি শব্দ অপশন\n• সব সিম্বল</string>
 
@@ -78,7 +78,7 @@
     <string name="update_dialog_message_format">নতুন ভার্সন %1$s পাওয়া গেছে (তোমার বর্তমান ভার্সন %2$s)। এখনই ডাউনলোড করতে পারো।</string>
     <string name="update_btn_download">Download</string>
     <string name="update_btn_later">পরে</string>
-    <string name="update_up_to_date">তুমি সর্বশেষ ভার্সন ব্যবহার করছো</string>
+    <string name="update_up_to_date">তুমি সর্বশেষ ভার্সনেই আছো ✓</string>
     <string name="update_check_failed">আপডেট চেক করা যায়নি। নিচের কারণটি দেখুন:</string>
 
     <string name="privacy_badge">🔒 প্রাইভেসি</string>
@@ -261,7 +261,9 @@
     <string name="dev_github_url">https://github.com/Ghost-ByteX/Emon_keyboard</string>
     <string name="dev_thank_you">EMON KEYBOARD ব্যবহার করার জন্য আন্তরিক ধন্যবাদ! আপনার মতামত ও পরামর্শ আমাদের অ্যাপটিকে আরও ভালো করে তুলতে সাহায্য করে।</string>
 
-    <string name="whats_new_v2_highlights">• কি-ম্যাপ পেজ আপডেট (সঠিক অভ্র নিয়ম, শুধু বড় OI=ঐ, বিশেষ নিয়ম ও শর্টকাট)\n• কার্সর বাগ fix ও প্যানেল বাগ fix\n• অভ্র OI/oi ও OU/ou সঠিক নিয়ম\n• kaomoji sticker সাপোর্ট</string>
+    <string name="whats_new_v2_highlights">• ভার্সন ও আপডেট বাগ fix (PackageManager থেকে আসল ভার্সন পড়া)\n• versionCode দিয়ে সঠিক আপডেট তুলনা ও cache-busting\n• সরাসরি সর্বশেষ EMON-KEYBOARD.apk ডাউনলোড লিংক\n• সমান বা নতুন ভার্সনে কোনো অপ্রয়োজনীয় আপডেট পপআপ নেই</string>
+    <string name="whats_new_history_title">আগের ভার্সনের তালিকা (History)</string>
+    <string name="whats_new_history_body">4.2 — কি-ম্যাপ পেজ আপডেট (সঠিক অভ্র নিয়ম, শুধু বড় OI=ঐ, বিশেষ নিয়ম ও শর্টকাট)\n4.1 — কার্সর বাগ fix, প্যানেল বাগ fix, অভ্র OI/oi fix, kaomoji sticker\n4.0 — নতুন হোম পেজ ও সেটআপ স্ক্রিন, emoji প্যানেল, volume cursor, C/V/X লং প্রেস, অক্ষরে symbol</string>
     <string name="cd_text_edit">টেক্সট এডিট প্যানেল</string>
     <string name="cd_incognito_active">ইনকগনিটো মোড চালু আছে</string>
 

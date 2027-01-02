@@ -249,8 +249,8 @@ public class BugFixes41Test {
 
     @Test
     public void version41MetadataMatchesEverywhere() {
-        assertEquals("4.2", BuildConfig.VERSION_NAME);
-        assertEquals(42, BuildConfig.VERSION_CODE);
+        assertEquals("4.3", BuildConfig.VERSION_NAME);
+        assertEquals(43, BuildConfig.VERSION_CODE);
     }
 
     private static void attachBaseContext(MyKeyboardService service, Context base) throws Exception {

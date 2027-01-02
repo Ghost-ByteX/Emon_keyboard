@@ -38,8 +38,10 @@ public class BigUpdateTest {
 
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
-        assertEquals(42, BuildConfig.VERSION_CODE);
-        assertEquals("4.2", BuildConfig.VERSION_NAME);
+        assertEquals(43, BuildConfig.VERSION_CODE);
+        assertEquals("4.3", BuildConfig.VERSION_NAME);
+        assertEquals(43L, AppVersionHelper.getVersionCode(context));
+        assertEquals("4.3", AppVersionHelper.getVersionName(context));
     }
 
     @Test
@@ -182,7 +184,7 @@ public class BigUpdateTest {
         assertEquals(android.widget.ImageView.ScaleType.FIT_CENTER, bannerImg.getScaleType());
         TextView versionBadge = decor.findViewWithTag("hero_version_badge");
         assertNotNull(versionBadge);
-        assertTrue(versionBadge.getText().toString().contains("4.2"));
+        assertTrue(versionBadge.getText().toString().contains("4.3"));
 
         // Floating card
         assertNotNull(decor.findViewWithTag("status_card"));
@@ -240,24 +242,82 @@ public class BigUpdateTest {
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("test_typing_input"));
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("bottom_nav_bar"));
 
-        // What's New page reflects 4.2 Bangla highlights
+        // What's New page reflects installed 4.3 dynamically on top + version history list
         WhatsNewActivity whatsNew = Robolectric.buildActivity(WhatsNewActivity.class).create().start().resume().get();
+        TextView wnBadge = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_version_badge");
         TextView wnTitle = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_title_text");
+        TextView wnHighlights = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_highlights_text");
+        TextView wnHistory = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_history_text");
+        assertNotNull(wnBadge);
         assertNotNull(wnTitle);
-        assertTrue(wnTitle.getText().toString().contains("4.2"));
-        String highlights = context.getString(R.string.whats_new_v2_highlights);
-        assertTrue(highlights.contains("কি-ম্যাপ পেজ আপডেট"));
-        assertTrue(highlights.contains("কার্সর বাগ fix"));
-        assertTrue(highlights.contains("প্যানেল বাগ fix"));
-        assertTrue(highlights.contains("অভ্র OI/oi"));
-        assertTrue(highlights.contains("kaomoji sticker"));
+        assertNotNull(wnHighlights);
+        assertNotNull(wnHistory);
+        assertEquals("Version 4.3", wnBadge.getText().toString());
+        assertTrue(wnTitle.getText().toString().contains("4.3"));
+        String highlights = wnHighlights.getText().toString();
+        assertTrue(highlights.contains("ভার্সন ও আপডেট বাগ fix"));
+        assertTrue(highlights.contains("versionCode"));
+        String history = wnHistory.getText().toString();
+        assertTrue(history.contains("4.2"));
+        assertTrue(history.contains("4.1"));
+        assertTrue(history.contains("4.0"));
 
-        // Update page reflects current version 4.2
+        // Update page reflects current version 4.3 and shows no popup when remote is equal
         UpdateActivity updateAct = Robolectric.buildActivity(UpdateActivity.class).create().start().resume().get();
         TextView updBadge = updateAct.getWindow().getDecorView().findViewWithTag("update_version_badge");
         TextView updComp = updateAct.getWindow().getDecorView().findViewWithTag("update_comparison_text");
-        assertEquals("Version 4.2", updBadge.getText().toString());
-        assertTrue(updComp.getText().toString().contains("4.2"));
+        TextView updStatus = updateAct.getWindow().getDecorView().findViewWithTag("update_status_text");
+        assertEquals("Version 4.3", updBadge.getText().toString());
+        assertTrue(updComp.getText().toString().contains("4.3"));
+
+        updateAct.applyReleaseResult(new UpdateChecker.ReleaseInfo(
+                "4.3", 43L, UpdateChecker.DIRECT_APK_DOWNLOAD_URL, false));
+        assertEquals("তোমার ভার্সন: 4.3 | সর্বশেষ: 4.3", updComp.getText().toString());
+        assertEquals("তুমি সর্বশেষ ভার্সনেই আছো ✓", updStatus.getText().toString());
+        org.junit.Assert.assertNull(
+                "No update dialog should appear when versionCode is equal",
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+    @Test
+    public void allUiScreensReadDynamicPackageInfoVersion() throws Exception {
+        KeyboardPrefs.setSetupDone(context, true);
+        android.content.pm.PackageManager pm = context.getPackageManager();
+        android.content.pm.PackageInfo info = pm.getPackageInfo(context.getPackageName(), 0);
+        info.versionName = "4.9";
+        info.setLongVersionCode(49L);
+        org.robolectric.Shadows.shadowOf(pm).installPackage(info);
+
+        assertEquals("4.9", AppVersionHelper.getVersionName(context));
+        assertEquals(49L, AppVersionHelper.getVersionCode(context));
+
+        MainActivity home = Robolectric.buildActivity(MainActivity.class).create().start().resume().get();
+        TextView heroBadge = home.getWindow().getDecorView().findViewWithTag("hero_version_badge");
+        assertEquals("Version 4.9", heroBadge.getText().toString());
+
+        DeveloperInfoActivity dev = Robolectric.buildActivity(DeveloperInfoActivity.class).create().start().resume().get();
+        assertTrue(collectAllText(dev.getWindow().getDecorView()).contains("Version 4.9"));
+
+        WhatsNewActivity wn = Robolectric.buildActivity(WhatsNewActivity.class).create().start().resume().get();
+        TextView wnBadge = wn.getWindow().getDecorView().findViewWithTag("whats_new_version_badge");
+        TextView wnTitle = wn.getWindow().getDecorView().findViewWithTag("whats_new_title_text");
+        assertEquals("Version 4.9", wnBadge.getText().toString());
+        assertTrue(wnTitle.getText().toString().contains("4.9"));
+
+        org.robolectric.shadows.ShadowAlertDialog.reset();
+        UpdateActivity upd = Robolectric.buildActivity(UpdateActivity.class).create().start().resume().get();
+        TextView updBadge = upd.getWindow().getDecorView().findViewWithTag("update_version_badge");
+        TextView updComp = upd.getWindow().getDecorView().findViewWithTag("update_comparison_text");
+        assertEquals("Version 4.9", updBadge.getText().toString());
+        assertEquals("তোমার ভার্সন: 4.9", updComp.getText().toString());
+
+        // Remote release with lower versionCode (43 < 49) -> no popup
+        upd.applyReleaseResult(new UpdateChecker.ReleaseInfo(
+                "4.3", 43L, UpdateChecker.DIRECT_APK_DOWNLOAD_URL, false));
+        assertEquals("তোমার ভার্সন: 4.9 | সর্বশেষ: 4.3", updComp.getText().toString());
+        assertEquals("তুমি সর্বশেষ ভার্সনেই আছো ✓",
+                ((TextView) upd.getWindow().getDecorView().findViewWithTag("update_status_text")).getText().toString());
+        org.junit.Assert.assertNull(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
     }
 
     @Test
