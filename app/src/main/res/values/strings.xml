@@ -61,7 +61,7 @@
     <string name="emoji_recent_empty">এখনো কোনো ইমোজি ব্যবহার করা হয়নি</string>
 
     <string name="btn_whats_new">What\'s New</string>
-    <string name="whats_new_title">EMON KEYBOARD 4.0 - নতুন কি আসলো?</string>
+    <string name="whats_new_title">EMON KEYBOARD 4.2 - নতুন কি আসলো?</string>
     <string name="whats_new_ok">OK</string>
     <string name="whats_new_features">• থিম ও নিজের ছবি\n• ফটো ক্রপ\n• ক্লিপবোর্ড পিন\n• ইউনিক ইমোজি\n• বাংলা সংখ্যা ও নম্বরপ্যাড\n• Avro ইংরেজি শব্দ অপশন\n• সব সিম্বল</string>
 
@@ -249,10 +249,11 @@
     <string name="voice_menu_lang_en">ভয়েস ভাষা: EN</string>
 
     <string name="keymap_legend_sensitive">কমলা = Case-Sensitive (বড়/ছোট অক্ষরে ভিন্ন অর্থ)</string>
-    <string name="keymap_legend_insensitive">সবুজ = Case-Insensitive</string>
+    <string name="keymap_legend_sensitive_keys">I  U  OI  O  OU  Ng  NG  T  Th  D  Dh  N  S  Sh  R  Rh  TH  HH</string>
+    <string name="keymap_legend_insensitive">সবুজ = Case-Insensitive (অন্য সব অক্ষর)</string>
     <string name="keymap_vowels_title">স্বরবর্ণ (Vowels)</string>
     <string name="keymap_consonants_title">ব্যঞ্জনবর্ণ (Consonants)</string>
-    <string name="keymap_special_title">ফলা ও বিশেষ নিয়ম</string>
+    <string name="keymap_special_title">বিশেষ নিয়ম ও উদাহরণ (Special Rules)</string>
     <string name="keymap_conjuncts_title">যুক্তবর্ণ (Conjuncts)</string>
 
     <string name="dev_role_label">Developed by</string>
@@ -260,7 +261,7 @@
     <string name="dev_github_url">https://github.com/Ghost-ByteX/Emon_keyboard</string>
     <string name="dev_thank_you">EMON KEYBOARD ব্যবহার করার জন্য আন্তরিক ধন্যবাদ! আপনার মতামত ও পরামর্শ আমাদের অ্যাপটিকে আরও ভালো করে তুলতে সাহায্য করে।</string>
 
-    <string name="whats_new_v2_highlights">• নতুন হোম পেজ ও সেটআপ স্ক্রিন\n• Ridmik স্টাইল লেআউট, মাঝখানে বড় space\n• নতুন emoji প্যানেল ও emoji search\n• ভলিউম বাটনে কার্সর সরানো\n• C/V/X লং প্রেসে কপি, পেস্ট, কাট\n• অক্ষরে লং প্রেসে symbol (@ # ৳ % ইত্যাদি)\n• সঠিক অভ্র নিয়ম ও English word suggestion</string>
+    <string name="whats_new_v2_highlights">• কি-ম্যাপ পেজ আপডেট (সঠিক অভ্র নিয়ম, শুধু বড় OI=ঐ, বিশেষ নিয়ম ও শর্টকাট)\n• কার্সর বাগ fix ও প্যানেল বাগ fix\n• অভ্র OI/oi ও OU/ou সঠিক নিয়ম\n• kaomoji sticker সাপোর্ট</string>
     <string name="cd_text_edit">টেক্সট এডিট প্যানেল</string>
     <string name="cd_incognito_active">ইনকগনিটো মোড চালু আছে</string>
 
@@ -296,10 +297,10 @@
     <string name="setting_incognito_desc">চালু থাকলে নতুন কোনো শব্দ শেখা হবে না</string>
     <string name="setting_voice_lang_title">ভয়েস টাইপিং ভাষা</string>
     <string name="tutorial_screen_title">টিউটোরিয়াল ও কি-ম্যাপ</string>
-    <string name="tutorial_tips_title">দ্রুত টাইপিং টিপস</string>
-    <string name="tutorial_tips_body">• স্পেসবারে ডানে/বামে সোয়াইপ করে EN / বাংলা / Avro বদলান।\n• স্পেসবারে ধরে ড্র্যাগ করে কার্সর সরান।\n• ডট (.) ধরে রাখলে । ? ! : ; মেনু আসবে।\n• কমা (,) ধরে রাখলে সেটিংস খুলবে।\n• ক্লিপবোর্ড ধরে রাখলে Text Edit প্যানেল খুলবে।\n• মাইক ধরে রাখলে ভয়েস ভাষা ও ইনকগনিটো পাবেন।\n• ডাবল স্পেসে বাংলা/Avro তে । এবং EN তে . বসবে।</string>
-    <string name="keymap_ow_rules_title">o এবং w এর গুরুত্বপূর্ণ নিয়ম</string>
-    <string name="keymap_ow_rules_body">• আলাদা w = ও (w = ও, kow = কও)। ব্যঞ্জনের পরে w = ব-ফলা (biSwo = বিশ্ব, swagotom = স্বাগতম)।\n• ব্যঞ্জনের পরে o = অ (সিলেবল লক করে)। ko = ক, ka = কা, koa = কআ, koi = কই, koe = কএ, bhalo = ভাল, bhalO = ভালো।\n• যুক্তবর্ণে ND = ণ্ড (ThaNDa = ঠাণ্ডা), rr আগে = রেফ (kormo = কর্ম)।</string>
+    <string name="tutorial_tips_title">শর্টকাট (Shortcuts)</string>
+    <string name="tutorial_tips_body">• Space টানলে ভাষা বদল, চেপে টানলে cursor\n• Volume button cursor আগ-পিছ\n• C/V/X long press copy/paste/cut\n• অক্ষরে long press symbol: a=@  s=#  d=৳  f=%  n=!  m=?\n• Voice command: দাঁড়ি, কমা, প্রশ্নবোধক, নতুন লাইন, মুছে ফেলো</string>
+    <string name="keymap_ow_rules_title">বিশেষ নিয়ম ও উদাহরণ</string>
+    <string name="keymap_ow_rules_body">• w একা = ও, বর্ণের পরে w = ব-ফলা, biSwo=বিশ্ব, swagotom=স্বাগতম\n• o দিয়ে লক: ko=ক, koi=কই, boi=বই, ka=কা, koa=কআ\n• OI বড় হাতের kOI=কৈ, ছোট oi koi=কই, আলাদা\n• OU বড় হাতের kOU=কৌ, ছোট ou kou=কউ\n• য-ফলা byay=ব্যয়, র-ফলা pro=প্র, রেফ kormo=কর্ম, ,, = হসন্ত, double consonant যুক্তবর্ণ kk=ক্ক</string>
 
     <string name="emoji_search_close">বন্ধ</string>
     <string name="emoji_search_space">স্পেস</string>

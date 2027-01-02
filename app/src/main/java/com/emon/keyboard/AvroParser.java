@@ -7,7 +7,7 @@ import java.util.Locale;
  * Converts Romanized Bengali input into Unicode Bengali text in real time.
  *
  * Case-SENSITIVE tokens (capital/small changes meaning):
- *   I, U, OI, Oi, O, OU, Ng, NG, T, Th, D, Dh, N, S, Sh, R, Rh, TH, HH
+ *   I, U, OI, O, OU, Ng, NG, T, Th, D, Dh, N, S, Sh, R, Rh, TH, HH
  *
  * Case-INSENSITIVE tokens (capital/small produce the same output):
  *   o, a, i, u, rri, e, k, kh, g, gh, c, ch, j, jh, t, th, d, dh, n,
@@ -16,7 +16,7 @@ import java.util.Locale;
  * Also supports:
  * - Vowel at start or after vowel = full letter; vowel after consonant = kar sign.
  * - Longest match first (kh before k, ch before c, Th before T, sh/Sh before s,
- *   OI/Oi/OU before O, kkh before kk, Ng/NG before n, rri before rr before r).
+ *   exact OI/OU before O, kkh before kk, Ng/NG before n, rri before rr before r).
  * - w = ব-ফলা after consonant, y/Z = য-ফলা after consonant, r = র-ফলা after consonant,
  *   rr before consonant = রেফ, ,, (double comma) and hs = explicit হসন্ত (্).
  * - Double/consecutive consonants join with ্ automatically (kk=ক্ক, tt=ত্ত).
@@ -186,7 +186,7 @@ public final class AvroParser {
                 continue;
             }
 
-            // 7. Vowels (rri before rr, OI/Oi/OU before O/o)
+            // 7. Vowels (rri before rr, exact OI/OU before O/o)
             VowelMatch vowel = matchVowel(input, i, len);
             if (vowel != null) {
                 if (!lastHasantExplicit) {
@@ -476,10 +476,10 @@ public final class AvroParser {
             return new VowelMatch("\u098B", "\u09C3", 3, false);
         }
 
-        // Longest vowel digraphs before single O/o
+        // Longest vowel digraphs before single O/o (strictly uppercase OI and OU only)
         if (i + 1 < len) {
             String diRaw = s.substring(i, i + 2);
-            if (diRaw.equals("OI") || diRaw.equals("Oi")) {
+            if (diRaw.equals("OI")) {
                 return new VowelMatch("\u0990", "\u09C8", 2, false); // ঐ / ৈ
             }
             if (diRaw.equals("OU")) {

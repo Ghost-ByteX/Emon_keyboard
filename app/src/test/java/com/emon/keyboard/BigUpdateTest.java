@@ -39,7 +39,7 @@ public class BigUpdateTest {
     @Test
     public void versionCodeIncrementedAndNamePreserved() {
         assertEquals(42, BuildConfig.VERSION_CODE);
-        assertEquals("4.0", BuildConfig.VERSION_NAME);
+        assertEquals("4.2", BuildConfig.VERSION_NAME);
     }
 
     @Test
@@ -182,7 +182,7 @@ public class BigUpdateTest {
         assertEquals(android.widget.ImageView.ScaleType.FIT_CENTER, bannerImg.getScaleType());
         TextView versionBadge = decor.findViewWithTag("hero_version_badge");
         assertNotNull(versionBadge);
-        assertTrue(versionBadge.getText().toString().contains("4.0"));
+        assertTrue(versionBadge.getText().toString().contains("4.2"));
 
         // Floating card
         assertNotNull(decor.findViewWithTag("status_card"));
@@ -240,22 +240,97 @@ public class BigUpdateTest {
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("test_typing_input"));
         assertNotNull(tutorial.getWindow().getDecorView().findViewWithTag("bottom_nav_bar"));
 
-        // What's New page reflects 4.0 Bangla highlights
+        // What's New page reflects 4.2 Bangla highlights
         WhatsNewActivity whatsNew = Robolectric.buildActivity(WhatsNewActivity.class).create().start().resume().get();
         TextView wnTitle = whatsNew.getWindow().getDecorView().findViewWithTag("whats_new_title_text");
         assertNotNull(wnTitle);
-        assertTrue(wnTitle.getText().toString().contains("4.0"));
+        assertTrue(wnTitle.getText().toString().contains("4.2"));
         String highlights = context.getString(R.string.whats_new_v2_highlights);
-        assertTrue(highlights.contains("নতুন হোম পেজ ও সেটআপ স্ক্রিন"));
-        assertTrue(highlights.contains("Ridmik স্টাইল লেআউট, মাঝখানে বড় space"));
-        assertTrue(highlights.contains("অক্ষরে লং প্রেসে symbol (@ # ৳ % ইত্যাদি)"));
+        assertTrue(highlights.contains("কি-ম্যাপ পেজ আপডেট"));
+        assertTrue(highlights.contains("কার্সর বাগ fix"));
+        assertTrue(highlights.contains("প্যানেল বাগ fix"));
+        assertTrue(highlights.contains("অভ্র OI/oi"));
+        assertTrue(highlights.contains("kaomoji sticker"));
 
-        // Update page reflects current version 4.0
+        // Update page reflects current version 4.2
         UpdateActivity updateAct = Robolectric.buildActivity(UpdateActivity.class).create().start().resume().get();
         TextView updBadge = updateAct.getWindow().getDecorView().findViewWithTag("update_version_badge");
         TextView updComp = updateAct.getWindow().getDecorView().findViewWithTag("update_comparison_text");
-        assertEquals("Version 4.0", updBadge.getText().toString());
-        assertTrue(updComp.getText().toString().contains("4.0"));
+        assertEquals("Version 4.2", updBadge.getText().toString());
+        assertTrue(updComp.getText().toString().contains("4.2"));
+    }
+
+    @Test
+    public void keyMapPageMatchesExactAvroRulesAndShortcuts() {
+        KeyMapActivity activity = Robolectric.buildActivity(KeyMapActivity.class).create().start().resume().get();
+        View decor = activity.getWindow().getDecorView();
+
+        assertNotNull(decor.findViewWithTag("test_typing_input"));
+        assertNotNull(decor.findViewWithTag("bottom_nav_bar"));
+        assertNotNull(decor.findViewWithTag("keymap_legend_orange"));
+        assertNotNull(decor.findViewWithTag("keymap_legend_green"));
+
+        View vowelsSection = decor.findViewWithTag("keymap_section_vowels");
+        View consonantsSection = decor.findViewWithTag("keymap_section_consonants");
+        View specialSection = decor.findViewWithTag("keymap_section_special");
+        View shortcutsSection = decor.findViewWithTag("keymap_section_shortcuts");
+        assertNotNull(vowelsSection);
+        assertNotNull(consonantsSection);
+        assertNotNull(specialSection);
+        assertNotNull(shortcutsSection);
+
+        String allText = collectAllText(decor);
+        assertTrue(allText.contains("OI"));
+        assertTrue(allText.contains("ঐ / ৈ"));
+        assertFalse("Old OI / Oi entry must be removed", allText.contains("OI / Oi"));
+        assertFalse("Old oi=ঐ entry must be removed", allText.contains("oi=ঐ"));
+        assertTrue(allText.replaceAll("\\s+", " ")
+                .contains("I U OI O OU Ng NG T Th D Dh N S Sh R Rh TH HH"));
+
+        String consText = collectAllText(consonantsSection);
+        assertTrue(consText.contains("kkh"));
+        assertTrue(consText.contains("ক্ষ"));
+        assertTrue(consText.contains("gg"));
+        assertTrue(consText.contains("জ্ঞ"));
+
+        String specialText = collectAllText(specialSection);
+        assertTrue(specialText.contains("biSwo=বিশ্ব"));
+        assertTrue(specialText.contains("swagotom=স্বাগতম"));
+        assertTrue(specialText.contains("koi=কই"));
+        assertTrue(specialText.contains("kOI=কৈ"));
+        assertTrue(specialText.contains("kOU=কৌ"));
+        assertTrue(specialText.contains("kou=কউ"));
+        assertTrue(specialText.contains("byay=ব্যয়"));
+        assertTrue(specialText.contains("pro=প্র"));
+        assertTrue(specialText.contains("kormo=কর্ম"));
+        assertTrue(specialText.contains("kk=ক্ক"));
+
+        TextView shortcutsBody = decor.findViewWithTag("keymap_shortcuts_body");
+        assertNotNull(shortcutsBody);
+        String sc = shortcutsBody.getText().toString();
+        assertTrue(sc.contains("Space টানলে ভাষা বদল"));
+        assertTrue(sc.contains("Volume button cursor"));
+        assertTrue(sc.contains("C/V/X long press copy/paste/cut"));
+        assertTrue(sc.contains("a=@"));
+        assertTrue(sc.contains("d=৳"));
+        assertTrue(sc.contains("দাঁড়ি, কমা, প্রশ্নবোধক, নতুন লাইন, মুছে ফেলো"));
+    }
+
+    private static String collectAllText(View view) {
+        StringBuilder sb = new StringBuilder();
+        collectAllTextInto(view, sb);
+        return sb.toString();
+    }
+
+    private static void collectAllTextInto(View view, StringBuilder sb) {
+        if (view instanceof TextView) {
+            sb.append(((TextView) view).getText()).append('\n');
+        } else if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) view;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                collectAllTextInto(vg.getChildAt(i), sb);
+            }
+        }
     }
 
     @Test

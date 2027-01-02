@@ -10,12 +10,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Tutorial & full exact Avro phonetic key-map chart page:
+ * Tutorial & exact Avro phonetic key-map chart page matching current Avro rules:
  * - Test typing box on top
- * - Quick typing tips card
- * - Important o & w rules card
- * - Case-SENSITIVE keys highlighted in ORANGE
- * - Case-INSENSITIVE keys highlighted in GREEN
+ * - Orange / Green case-sensitivity legend
+ * - Vowels (strict OI / OU uppercase only)
+ * - Consonants (including kkh and gg)
+ * - Special rules with examples
+ * - Shortcuts section
  * - Fixed Bottom Navigation Bar (টিউটোরিয়াল tab active)
  */
 public class KeyMapActivity extends Activity {
@@ -34,8 +35,9 @@ public class KeyMapActivity extends Activity {
         }
     }
 
+    // Orange = case-sensitive (I U OI O OU), Green = case-insensitive (all others)
     private static final MapEntry[] VOWELS = {
-            new MapEntry("o", "অ (লক)", false),
+            new MapEntry("o", "অ", false),
             new MapEntry("a", "আ / া", false),
             new MapEntry("i", "ই / ি", false),
             new MapEntry("I", "ঈ / ী", true),
@@ -43,11 +45,12 @@ public class KeyMapActivity extends Activity {
             new MapEntry("U", "ঊ / ূ", true),
             new MapEntry("rri", "ঋ / ৃ", false),
             new MapEntry("e", "এ / ে", false),
-            new MapEntry("OI / Oi", "ঐ / ৈ", true),
+            new MapEntry("OI", "ঐ / ৈ", true),
             new MapEntry("O", "ও / ো", true),
             new MapEntry("OU", "ঔ / ৌ", true)
     };
 
+    // Orange = case-sensitive (Ng NG T Th D Dh N S Sh R Rh TH HH), Green = case-insensitive
     private static final MapEntry[] CONSONANTS = {
             new MapEntry("k", "ক", false),
             new MapEntry("kh", "খ", false),
@@ -89,27 +92,17 @@ public class KeyMapActivity extends Activity {
             new MapEntry("ng", "ং", false),
             new MapEntry("HH", "ঃ", true),
             new MapEntry("qq / cb", "ঁ", false),
-            new MapEntry("hs / ,,", "্", false)
+            new MapEntry("hs", "্", false),
+            new MapEntry("kkh", "ক্ষ", false),
+            new MapEntry("gg", "জ্ঞ", false)
     };
 
-    private static final MapEntry[] SPECIALS = {
-            new MapEntry("w", "আলাদা = ও; ব্যঞ্জনের পর = ব-ফলা (biSwo = বিশ্ব)", false),
-            new MapEntry("y / Z", "য-ফলা (byay = ব্যয়)", false),
-            new MapEntry("r", "র-ফলা (pro = প্র)", false),
-            new MapEntry("rr", "রেফ (kormo = কর্ম)", false)
-    };
-
-    private static final MapEntry[] CONJUNCTS = {
-            new MapEntry("kkh / kSh", "ক্ষ", false),
-            new MapEntry("gg / jNG", "জ্ঞ", false),
-            new MapEntry("hm", "হ্ম", false),
-            new MapEntry("NGj / nj", "ঞ্জ", false),
-            new MapEntry("NGch / nch", "ঞ্ছ", false),
-            new MapEntry("NGjh / njh", "ঞ্ঝ", false),
-            new MapEntry("nk", "ঙ্ক", false),
-            new MapEntry("ND", "ণ্ড", true),
-            new MapEntry("ShN", "ষ্ণ", true),
-            new MapEntry("NGc / nc", "ঞ্চ", false)
+    private static final MapEntry[] SPECIAL_RULES = {
+            new MapEntry("w", "w একা = ও, বর্ণের পরে w = ব-ফলা • biSwo=বিশ্ব, swagotom=স্বাগতম", false),
+            new MapEntry("o লক", "ko=ক, koi=কই, boi=বই, ka=কা, koa=কআ", false),
+            new MapEntry("OI vs oi", "OI বড় হাতের kOI=কৈ • ছোট oi koi=কই, আলাদা", true),
+            new MapEntry("OU vs ou", "OU বড় হাতের kOU=কৌ • ছোট ou kou=কউ", true),
+            new MapEntry("ফলা ও যুক্তবর্ণ", "য-ফলা byay=ব্যয় • র-ফলা pro=প্র • রেফ kormo=কর্ম • ,, = হসন্ত • double consonant যুক্তবর্ণ kk=ক্ক", false)
     };
 
     @Override
@@ -136,70 +129,68 @@ public class KeyMapActivity extends Activity {
         // 1. Test typing box on top
         content.addView(SettingsUiHelper.createTestTypingCard(this, p, null));
 
-        // 2. Quick typing tips card
-        LinearLayout tipsCard = SettingsUiHelper.createCard(this, p);
-        TextView tvTipsTitle = new TextView(this);
-        tvTipsTitle.setText(R.string.tutorial_tips_title);
-        tvTipsTitle.setTextColor(p.tealBright);
-        tvTipsTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        tvTipsTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        tipsCard.addView(tvTipsTitle);
-
-        TextView tvTipsBody = new TextView(this);
-        tvTipsBody.setText(R.string.tutorial_tips_body);
-        tvTipsBody.setTextColor(p.textPrimary);
-        tvTipsBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvTipsBody.setLineSpacing(SettingsUiHelper.dp(this, 4), 1f);
-        tvTipsBody.setPadding(0, SettingsUiHelper.dp(this, 6), 0, 0);
-        tipsCard.addView(tvTipsBody);
-        content.addView(tipsCard);
-
-        // 3. Legend card
+        // 2. Color coding legend card
         LinearLayout legendCard = SettingsUiHelper.createCard(this, p);
         TextView sensitive = new TextView(this);
+        sensitive.setTag("keymap_legend_orange");
         sensitive.setText("● " + getString(R.string.keymap_legend_sensitive));
         sensitive.setTextColor(p.orange);
         sensitive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         sensitive.setTypeface(Typeface.DEFAULT_BOLD);
         legendCard.addView(sensitive);
 
+        TextView sensitiveKeys = new TextView(this);
+        sensitiveKeys.setText(R.string.keymap_legend_sensitive_keys);
+        sensitiveKeys.setTextColor(p.textSecondary);
+        sensitiveKeys.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        sensitiveKeys.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
+        sensitiveKeys.setPadding(SettingsUiHelper.dp(this, 14), SettingsUiHelper.dp(this, 3), 0, 0);
+        legendCard.addView(sensitiveKeys);
+
         TextView insensitive = new TextView(this);
+        insensitive.setTag("keymap_legend_green");
         insensitive.setText("● " + getString(R.string.keymap_legend_insensitive));
         insensitive.setTextColor(p.emerald);
         insensitive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         insensitive.setTypeface(Typeface.DEFAULT_BOLD);
-        insensitive.setPadding(0, SettingsUiHelper.dp(this, 6), 0, 0);
+        insensitive.setPadding(0, SettingsUiHelper.dp(this, 8), 0, 0);
         legendCard.addView(insensitive);
         content.addView(legendCard);
 
-        addSectionCard(content, getString(R.string.keymap_vowels_title), VOWELS, p, 3);
-        addSectionCard(content, getString(R.string.keymap_consonants_title), CONSONANTS, p, 3);
-        addSectionCard(content, getString(R.string.keymap_special_title), SPECIALS, p, 1);
+        // 3. Vowels (3 columns)
+        addSectionCard(content, getString(R.string.keymap_vowels_title), VOWELS, p, 3, "keymap_section_vowels");
 
-        // 4. Dedicated o & w rules card below
-        LinearLayout owCard = SettingsUiHelper.createCard(this, p);
-        TextView tvOwTitle = new TextView(this);
-        tvOwTitle.setText(R.string.keymap_ow_rules_title);
-        tvOwTitle.setTextColor(p.orange);
-        tvOwTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        tvOwTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        owCard.addView(tvOwTitle);
+        // 4. Consonants (3 columns, includes kkh and gg)
+        addSectionCard(content, getString(R.string.keymap_consonants_title), CONSONANTS, p, 3, "keymap_section_consonants");
 
-        TextView tvOwBody = new TextView(this);
-        tvOwBody.setText(R.string.keymap_ow_rules_body);
-        tvOwBody.setTextColor(p.textPrimary);
-        tvOwBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tvOwBody.setLineSpacing(SettingsUiHelper.dp(this, 5), 1f);
-        tvOwBody.setPadding(0, SettingsUiHelper.dp(this, 6), 0, 0);
-        owCard.addView(tvOwBody);
-        content.addView(owCard);
+        // 5. Special rules section with examples
+        addSectionCard(content, getString(R.string.keymap_special_title), SPECIAL_RULES, p, 1, "keymap_section_special");
 
-        addSectionCard(content, getString(R.string.keymap_conjuncts_title), CONJUNCTS, p, 2);
+        // 6. Shortcuts section
+        LinearLayout shortcutsCard = SettingsUiHelper.createCard(this, p);
+        shortcutsCard.setTag("keymap_section_shortcuts");
+        TextView tvShortTitle = new TextView(this);
+        tvShortTitle.setText(R.string.tutorial_tips_title);
+        tvShortTitle.setTextColor(p.tealBright);
+        tvShortTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        tvShortTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        tvShortTitle.setPadding(0, 0, 0, SettingsUiHelper.dp(this, 8));
+        shortcutsCard.addView(tvShortTitle);
+
+        TextView tvShortBody = new TextView(this);
+        tvShortBody.setTag("keymap_shortcuts_body");
+        tvShortBody.setText(R.string.tutorial_tips_body);
+        tvShortBody.setTextColor(p.textPrimary);
+        tvShortBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        tvShortBody.setLineSpacing(SettingsUiHelper.dp(this, 5), 1f);
+        shortcutsCard.addView(tvShortBody);
+        content.addView(shortcutsCard);
     }
 
     private void addSectionCard(LinearLayout parent, String title, MapEntry[] entries,
-                                SettingsUiHelper.Palette p, int columns) {
+                                SettingsUiHelper.Palette p, int columns, String cardTag) {
         LinearLayout card = SettingsUiHelper.createCard(this, p);
+        card.setTag(cardTag);
         TextView tvTitle = new TextView(this);
         tvTitle.setText(title);
         tvTitle.setTextColor(p.textPrimary);
@@ -222,7 +213,7 @@ public class KeyMapActivity extends Activity {
                     int accent = e.caseSensitive ? p.orange : p.emerald;
 
                     LinearLayout chip = new LinearLayout(this);
-                    chip.setOrientation(columns == 1 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+                    chip.setOrientation(LinearLayout.VERTICAL);
                     chip.setGravity(Gravity.CENTER_VERTICAL);
                     chip.setPadding(SettingsUiHelper.dp(this, 10), SettingsUiHelper.dp(this, 8),
                             SettingsUiHelper.dp(this, 10), SettingsUiHelper.dp(this, 8));
@@ -239,9 +230,13 @@ public class KeyMapActivity extends Activity {
                     chip.addView(tvKey);
 
                     TextView tvVal = new TextView(this);
-                    tvVal.setText(columns == 1 ? "  =  " + e.value : e.value);
+                    tvVal.setText(e.value);
                     tvVal.setTextColor(p.textPrimary);
                     tvVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    tvVal.setPadding(0, SettingsUiHelper.dp(this, columns == 1 ? 3 : 1), 0, 0);
+                    if (columns == 1) {
+                        tvVal.setLineSpacing(SettingsUiHelper.dp(this, 3), 1f);
+                    }
                     chip.addView(tvVal);
 
                     LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(

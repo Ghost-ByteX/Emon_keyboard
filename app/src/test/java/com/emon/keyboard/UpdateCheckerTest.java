@@ -68,18 +68,18 @@ public class UpdateCheckerTest {
         assertFalse(older.isNewer);
 
         String v4Json = "{"
-                + "\"tag_name\": \"v4.0\","
-                + "\"html_url\": \"https://github.com/Ghost-ByteX/Emon_keyboard/releases/tag/v4.0\","
+                + "\"tag_name\": \"v4.2\","
+                + "\"html_url\": \"https://github.com/Ghost-ByteX/Emon_keyboard/releases/tag/v4.2\","
                 + "\"assets\": ["
-                + "  {\"name\": \"EMON-KEYBOARD.apk\", \"browser_download_url\": \"https://github.com/Ghost-ByteX/Emon_keyboard/releases/download/v4.0/EMON-KEYBOARD.apk\"}"
+                + "  {\"name\": \"EMON-KEYBOARD.apk\", \"browser_download_url\": \"https://github.com/Ghost-ByteX/Emon_keyboard/releases/download/v4.2/EMON-KEYBOARD.apk\"}"
                 + "]"
                 + "}";
-        UpdateChecker.ReleaseInfo v4Same = UpdateChecker.parseReleaseJson(v4Json, "4.0");
+        UpdateChecker.ReleaseInfo v4Same = UpdateChecker.parseReleaseJson(v4Json, "4.2");
         assertFalse(v4Same.isNewer);
-        assertEquals("4.0", v4Same.versionName);
-        assertEquals("https://github.com/Ghost-ByteX/Emon_keyboard/releases/download/v4.0/EMON-KEYBOARD.apk",
+        assertEquals("4.2", v4Same.versionName);
+        assertEquals("https://github.com/Ghost-ByteX/Emon_keyboard/releases/download/v4.2/EMON-KEYBOARD.apk",
                 v4Same.downloadUrl);
-        UpdateChecker.ReleaseInfo v4Newer = UpdateChecker.parseReleaseJson(v4Json, "2.0");
+        UpdateChecker.ReleaseInfo v4Newer = UpdateChecker.parseReleaseJson(v4Json, "4.1");
         assertTrue(v4Newer.isNewer);
     }
 

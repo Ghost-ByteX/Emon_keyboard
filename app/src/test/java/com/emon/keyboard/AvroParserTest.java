@@ -21,7 +21,9 @@ public class AvroParserTest {
         assertEquals("এ", AvroParser.parse("e"));
         assertEquals("এ", AvroParser.parse("E"));
         assertEquals("ঐ", AvroParser.parse("OI"));
-        assertEquals("ঐ", AvroParser.parse("Oi"));
+        assertEquals("ওই", AvroParser.parse("Oi"));
+        assertEquals("অঈ", AvroParser.parse("oI"));
+        assertEquals("অই", AvroParser.parse("oi"));
         assertEquals("ও", AvroParser.parse("O"));
         assertEquals("ঔ", AvroParser.parse("OU"));
 
@@ -140,7 +142,8 @@ public class AvroParserTest {
         assertEquals("টুমি", AvroParser.parse("Tumi"));
         assertEquals("কেমন", AvroParser.parse("kemon"));
         assertEquals("কেমন আছো", AvroParser.parse("kemon achO"));
-        assertEquals("ঐ", AvroParser.parse("Oi"));
+        assertEquals("ঐ", AvroParser.parse("OI"));
+        assertEquals("ওই", AvroParser.parse("Oi"));
         assertEquals("ঔ", AvroParser.parse("OU"));
         assertEquals("দুঃখ", AvroParser.parse("duHHkho"));
         assertEquals("চাঁদ", AvroParser.parse("caqqd"));
@@ -212,5 +215,48 @@ public class AvroParserTest {
             assertFalse("Unexpected trailing hasant for input: " + in + " -> " + out,
                     out.endsWith("\u09CD"));
         }
+    }
+
+    @Test
+    public void convertsStrictOiAndOuCaseRulesWithLiveComposingAndBackspace() {
+        // Capital OI only = ঐ/ৈ
+        assertEquals("ঐ", AvroParser.parse("OI"));
+        assertEquals("কৈ", AvroParser.parse("kOI"));
+        assertEquals("বৈ", AvroParser.parse("bOI"));
+        assertEquals("\u09A4\u09C8\u09DF\u09BE\u09B0\u09BF", AvroParser.parse("tOIyari")); // তৈরি/তৈয়ারি
+
+        // Small oi NEVER forms ৈ-কার; o locks syllable, i = full ই
+        assertEquals("কই", AvroParser.parse("koi"));
+        assertEquals("বই", AvroParser.parse("boi"));
+        assertEquals("হই", AvroParser.parse("hoi"));
+        assertEquals("অই", AvroParser.parse("oi"));
+
+        // Mixed Oi / oI convert letter by letter
+        assertEquals("ওই", AvroParser.parse("Oi"));
+        assertEquals("অঈ", AvroParser.parse("oI"));
+        assertEquals("কোই", AvroParser.parse("kOi"));
+        assertEquals("কঈ", AvroParser.parse("koI"));
+
+        // Capital OU only = ঔ/ৌ; small/mixed convert letter by letter
+        assertEquals("ঔ", AvroParser.parse("OU"));
+        assertEquals("কৌ", AvroParser.parse("kOU"));
+        assertEquals("কউ", AvroParser.parse("kou"));
+        assertEquals("অউ", AvroParser.parse("ou"));
+        assertEquals("ওউ", AvroParser.parse("Ou"));
+        assertEquals("অঊ", AvroParser.parse("oU"));
+        assertEquals("কোউ", AvroParser.parse("kOu"));
+        assertEquals("কঊ", AvroParser.parse("koU"));
+
+        // Live composing step-by-step: k, ko, koi -> ক, ক, কই (never কৈ flash)
+        assertEquals("ক", AvroParser.parseForDisplay("k"));
+        assertEquals("ক", AvroParser.parseForDisplay("ko"));
+        assertEquals("কই", AvroParser.parseForDisplay("koi"));
+
+        // Backspace reconversion
+        assertEquals("কৈ", AvroParser.parseForDisplay("kOI"));
+        assertEquals("কো", AvroParser.parseForDisplay("kO"));
+        assertEquals("ক", AvroParser.parseForDisplay("k"));
+        assertEquals("কই", AvroParser.parseForDisplay("koi"));
+        assertEquals("ক", AvroParser.parseForDisplay("ko"));
     }
 }

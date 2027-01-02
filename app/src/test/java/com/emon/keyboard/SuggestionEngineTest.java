@@ -128,7 +128,8 @@ public class SuggestionEngineTest {
 
         assertEquals("তুমি", SuggestionEngine.getSuggestions(Mode.AVRO, "tumi", "")[1]);
         assertEquals("টুমি", SuggestionEngine.getSuggestions(Mode.AVRO, "Tumi", "")[1]);
-        assertEquals("ঐ", SuggestionEngine.getSuggestions(Mode.AVRO, "Oi", "")[1]);
+        assertEquals("ঐ", SuggestionEngine.getSuggestions(Mode.AVRO, "OI", "")[1]);
+        assertEquals("ওই", SuggestionEngine.getSuggestions(Mode.AVRO, "Oi", "")[1]);
         assertEquals("ঔ", SuggestionEngine.getSuggestions(Mode.AVRO, "OU", "")[1]);
         assertEquals("দুঃখ", SuggestionEngine.getSuggestions(Mode.AVRO, "duHHkho", "")[1]);
         assertEquals("চাঁদ", SuggestionEngine.getSuggestions(Mode.AVRO, "caqqd", "")[1]);

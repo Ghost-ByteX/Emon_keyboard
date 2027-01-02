@@ -19,7 +19,7 @@ android {
     targetSdk = 37
     // versionCode must increase on every update.
     versionCode = 42
-    versionName = "4.0"
+    versionName = "4.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

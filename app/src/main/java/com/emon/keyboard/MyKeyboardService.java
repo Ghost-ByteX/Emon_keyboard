@@ -200,6 +200,7 @@ public class MyKeyboardService extends InputMethodService {
     private TextEditPanelView textEditPanelView;
     private VoicePanelView voicePanelView;
     private EditorInfo currentEditorInfo;
+    private boolean consumedBackDownForPanel = false;
 
     private TextView chipEn;
     private TextView chipBangla;
@@ -1101,24 +1102,34 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     @Override
+    public void onStartInput(EditorInfo attribute, boolean restarting) {
+        super.onStartInput(attribute, restarting);
+        this.currentEditorInfo = attribute;
+        isPasswordField = KeyboardPrefs.isPasswordEditorInfo(attribute);
+        consumedBackDownForPanel = false;
+        resetComposingForExternalCursorMove(true);
+        closeAllPanelsToLetters(true);
+    }
+
+    @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         this.currentEditorInfo = info;
         isPasswordField = KeyboardPrefs.isPasswordEditorInfo(info);
+        consumedBackDownForPanel = false;
         loadThemePrefs();
         loadSizePrefs();
         loadTypingFeelPrefs();
         captureCurrentClipboardItem();
-        clearAvroBufferWithoutCommit();
-        lastSpaceTapTimeMs = 0L;
-        if (micOptionsStrip != null) {
-            micOptionsStrip.setVisibility(View.GONE);
-        }
+        resetComposingForExternalCursorMove(true);
+        closeAllPanelsToLetters(false);
         if (rootContainer != null) {
             applyOneHandLayout();
             applyRootBottomPadding();
             applyPanelHeights();
             updateAutoCapitalization(false);
+            updateToolbarState();
+            rebuildKeyboardBody();
             applyThemeToAllViews();
             refreshSuggestions();
         }
@@ -1132,8 +1143,17 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     @Override
+    public void onFinishInput() {
+        super.onFinishInput();
+        consumedBackDownForPanel = false;
+        resetComposingForExternalCursorMove(true);
+        closeAllPanelsToLetters(true);
+    }
+
+    @Override
     public void onFinishInputView(boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        consumedBackDownForPanel = false;
         cancelPendingCommaLongPress();
         repeatHandler.removeCallbacks(symbolsLongPressRunnable);
         repeatHandler.removeCallbacks(clipboardLongPressRunnable);
@@ -1148,33 +1168,28 @@ public class MyKeyboardService extends InputMethodService {
         dismissStripPopup();
         stopBackspaceRepeat();
         stopVolumeCursorRepeat();
-        if (isVoicePanel || voiceListening) {
-            closeVoicePanel(true);
-        } else {
-            stopVoiceListeningAndDestroy();
-        }
-        if (emojiPanelView != null) {
-            emojiPanelView.dismissSkinTonePopup();
-        }
-        commitPendingAvro();
+        resetComposingForExternalCursorMove(true);
+        closeAllPanelsToLetters(true);
     }
 
     @Override
     public void onWindowHidden() {
         super.onWindowHidden();
+        consumedBackDownForPanel = false;
         stopVolumeCursorRepeat();
-        if (isVoicePanel || voiceListening) {
-            closeVoicePanel(true);
-        } else {
-            stopVoiceListeningAndDestroy();
-        }
-        if (emojiPanelView != null) {
-            emojiPanelView.dismissSkinTonePopup();
-        }
+        resetComposingForExternalCursorMove(true);
+        closeAllPanelsToLetters(true);
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && isInputViewShown() && hasAnyOpenOverlayPanel()) {
+            consumedBackDownForPanel = true;
+            if (event == null || event.getRepeatCount() == 0) {
+                closeAllPanelsToLetters(true);
+            }
+            return true;
+        }
         int dir = cursorDirectionForVolumeKey(keyCode);
         if (dir != 0 && volumeCursorEnabled && isInputViewShown()) {
             if (event == null || event.getRepeatCount() == 0) {
@@ -1187,6 +1202,10 @@ public class MyKeyboardService extends InputMethodService {
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && consumedBackDownForPanel) {
+            consumedBackDownForPanel = false;
+            return true;
+        }
         int dir = cursorDirectionForVolumeKey(keyCode);
         if (dir != 0 && (volumeCursorRepeating || (volumeCursorEnabled && isInputViewShown()))) {
             stopVolumeCursorRepeat();
@@ -1200,11 +1219,90 @@ public class MyKeyboardService extends InputMethodService {
                                   int newSelStart, int newSelEnd,
                                   int candidatesStart, int candidatesEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd);
-        if (avroComposingBuffer.length() > 0 && candidatesStart == -1 && candidatesEnd == -1) {
-            clearAvroBufferWithoutCommit();
+        boolean cursorOutsideComposing =
+                isCursorOutsideComposing(newSelStart, newSelEnd, candidatesStart, candidatesEnd);
+        boolean selectionMoved = (oldSelStart != newSelStart || oldSelEnd != newSelEnd);
+
+        if (cursorOutsideComposing) {
+            if (avroComposingBuffer.length() > 0 || hasActiveComposing
+                    || (!voiceListening && (voiceHasComposing || !voiceCurrentPartial.isEmpty()))) {
+                resetComposingForExternalCursorMove(false);
+            } else if (selectionMoved) {
+                lastSpaceTapTimeMs = 0L;
+                clearSuggestionsUi();
+            }
         }
         if (rootContainer != null) {
             refreshSuggestions();
+        }
+    }
+
+    static boolean isCursorOutsideComposing(int newSelStart, int newSelEnd,
+                                            int candidatesStart, int candidatesEnd) {
+        if (candidatesStart == -1 && candidatesEnd == -1) {
+            return true;
+        }
+        if (newSelStart != newSelEnd) {
+            return true;
+        }
+        return newSelStart < candidatesStart || newSelEnd > candidatesEnd;
+    }
+
+    boolean hasAnyOpenOverlayPanel() {
+        return isEmojiPanel || isClipboardPanel || isVoicePanel
+                || isTextEditPanel || isNumpadPanel || isSymbolsPanel;
+    }
+
+    void closeAllPanelsToLetters(boolean rebuildIfReady) {
+        boolean hadVoice = isVoicePanel || voiceListening;
+        isEmojiPanel = false;
+        isClipboardPanel = false;
+        isTextEditPanel = false;
+        isNumpadPanel = false;
+        isSymbolsPanel = false;
+        isSymbolsPage2 = false;
+        isVoicePanel = false;
+        if (hadVoice) {
+            stopVoiceListeningAndDestroy();
+        }
+        if (emojiPanelView != null) {
+            emojiPanelView.dismissSkinTonePopup();
+            if (emojiPanelView.isInSearchMode()) {
+                emojiPanelView.exitSearchMode();
+            }
+        }
+        if (micOptionsStrip != null) {
+            micOptionsStrip.setVisibility(View.GONE);
+        }
+        if (rebuildIfReady && rootContainer != null) {
+            updateToolbarState();
+            rebuildKeyboardBody();
+            refreshSuggestions();
+        }
+    }
+
+    private void resetComposingForExternalCursorMove(boolean clearVoiceAlways) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            ic.finishComposingText();
+        }
+        avroComposingBuffer.setLength(0);
+        hasActiveComposing = false;
+        if (clearVoiceAlways || !voiceListening) {
+            voiceHasComposing = false;
+            voiceCurrentPartial = "";
+        }
+        lastSpaceTapTimeMs = 0L;
+        clearSuggestionsUi();
+    }
+
+    private void clearSuggestionsUi() {
+        for (int i = 0; i < 3; i++) {
+            currentSuggestions[i] = "";
+            if (suggestionViews[i] != null) {
+                suggestionViews[i].setText("");
+                suggestionViews[i].setEnabled(false);
+            }
         }
     }
 
@@ -3348,6 +3446,7 @@ public class MyKeyboardService extends InputMethodService {
                     pendingSpaceHold = () -> {
                         if (!modeSwiped[0]) {
                             cursorDragMode[0] = true;
+                            resetComposingForExternalCursorMove(false);
                             centerLabel.setText("◀  |  ▶");
                             performTapHaptic(v);
                         }
@@ -3380,7 +3479,7 @@ public class MyKeyboardService extends InputMethodService {
                     animateKeyUp(v);
                     centerLabel.setText(defaultLabel);
                     if (cursorDragMode[0]) {
-                        lastSpaceTapTimeMs = 0L;
+                        resetComposingForExternalCursorMove(false);
                         refreshSuggestions();
                     } else if (modeSwiped[0]) {
                         float dx = event.getX() - downX[0];
@@ -3643,7 +3742,7 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void moveCursor(int direction) {
-        commitPendingAvro();
+        resetComposingForExternalCursorMove(false);
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) {
             return;
@@ -3651,6 +3750,7 @@ public class MyKeyboardService extends InputMethodService {
         int keyCode = direction > 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
+        refreshSuggestions();
     }
 
     private void startVolumeCursorRepeat(int direction) {
@@ -3669,7 +3769,7 @@ public class MyKeyboardService extends InputMethodService {
     }
 
     private void moveCursorFromVolume(int direction) {
-        commitPendingAvro();
+        resetComposingForExternalCursorMove(false);
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) {
             return;
@@ -3681,6 +3781,7 @@ public class MyKeyboardService extends InputMethodService {
                     ? Math.max(et.selectionStart, et.selectionEnd)
                     : Math.min(et.selectionStart, et.selectionEnd);
             ic.setSelection(collapsePos, collapsePos);
+            refreshSuggestions();
             return;
         }
         moveCursor(direction);
