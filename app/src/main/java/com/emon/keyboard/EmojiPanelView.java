@@ -26,6 +26,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.widget.TextViewCompat;
+
 import com.emon.keyboard.EmojiData.Category;
 
 import java.util.ArrayList;
@@ -48,6 +50,12 @@ public class EmojiPanelView extends LinearLayout {
 
     public interface Listener {
         void onEmojiSelected(String emoji);
+        default void onKaomojiStickerSelected(String kaomoji) {
+            onEmojiSelected(kaomoji);
+        }
+        default void onKaomojiTextSelected(String kaomoji) {
+            onEmojiSelected(kaomoji);
+        }
         void onCloseRequested();
         void onAttachBackspace(TextView backspaceBtn);
         void onHapticFeedback(View view);
@@ -100,6 +108,8 @@ public class EmojiPanelView extends LinearLayout {
     private String currentQuery = "";
     private boolean inSearchMode = false;
     private PopupWindow skinTonePopup;
+    private LinearLayout kaomojiRecentSection;
+    private LinearLayout kaomojiRecentRow;
 
     private KeyboardTheme theme = KeyboardTheme.DARK_TEAL;
     private int cornerRadiusDp = KeyboardPrefs.DEFAULT_CORNER_RADIUS_DP;
@@ -652,24 +662,48 @@ public class EmojiPanelView extends LinearLayout {
         searchResultsScroll.setVisibility(VISIBLE);
 
         for (String item : items) {
-            boolean isKaomoji = item.length() > 4 && isAsciiLike(item);
+            boolean isKaomoji = EmojiData.isKaomoji(item) || (item.length() > 4 && isAsciiLike(item));
             TextView tv = new TextView(getContext());
             tv.setText(item);
-            tv.setTextColor(Color.WHITE);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, isKaomoji ? 13 : 26);
             tv.setSingleLine(true);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(isKaomoji ? 10 : 6), 0, dp(isKaomoji ? 10 : 6), 0);
-            tv.setMinWidth(dp(44));
-            tv.setBackground(createBorderlessRipple());
-            tv.setOnClickListener(v -> {
-                listener.onHapticFeedback(v);
-                KeyboardPrefs.recordRecentEmoji(getContext(), item);
-                listener.onEmojiSelected(item);
-            });
-            LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
-            lp.setMargins(dp(1), 0, dp(1), 0);
-            searchResultsRow.addView(tv, lp);
+            if (isKaomoji) {
+                tv.setTextColor(KaomojiStickerHelper.FACE_TEXT_COLOR);
+                tv.setTypeface(Typeface.DEFAULT_BOLD);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, item.length() > 14 ? 11 : 13);
+                tv.setPadding(dp(12), dp(2), dp(12), dp(2));
+                tv.setMinWidth(dp(72));
+                tv.setBackground(createKaomojiPillDrawable());
+                tv.setOnClickListener(v -> {
+                    listener.onHapticFeedback(v);
+                    KeyboardPrefs.recordRecentKaomoji(getContext(), item);
+                    listener.onKaomojiStickerSelected(item);
+                });
+                tv.setOnLongClickListener(v -> {
+                    listener.onHapticFeedback(v);
+                    KeyboardPrefs.recordRecentKaomoji(getContext(), item);
+                    listener.onKaomojiTextSelected(item);
+                    Toast.makeText(getContext(), R.string.kaomoji_inserted_as_text, Toast.LENGTH_SHORT).show();
+                    return true;
+                });
+                LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+                lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                searchResultsRow.addView(tv, lp);
+            } else {
+                tv.setTextColor(Color.WHITE);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+                tv.setPadding(dp(6), 0, dp(6), 0);
+                tv.setMinWidth(dp(44));
+                tv.setBackground(createBorderlessRipple());
+                tv.setOnClickListener(v -> {
+                    listener.onHapticFeedback(v);
+                    KeyboardPrefs.recordRecentEmoji(getContext(), item);
+                    listener.onEmojiSelected(item);
+                });
+                LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46));
+                lp.setMargins(dp(1), 0, dp(1), 0);
+                searchResultsRow.addView(tv, lp);
+            }
         }
         searchResultsScroll.scrollTo(0, 0);
     }
@@ -752,6 +786,13 @@ public class EmojiPanelView extends LinearLayout {
 
     private void renderCategoryGrid() {
         gridContainer.removeAllViews();
+        kaomojiRecentSection = null;
+        kaomojiRecentRow = null;
+
+        if (selectedCategory == Category.KAOMOJI) {
+            renderKaomojiStickerPanel();
+            return;
+        }
 
         List<String> items = new ArrayList<>();
         if (selectedCategory == Category.RECENT) {
@@ -767,8 +808,177 @@ public class EmojiPanelView extends LinearLayout {
             return;
         }
 
-        boolean isKaomoji = (selectedCategory == Category.KAOMOJI);
-        addItemsGrid(items, isKaomoji ? 3 : GRID_COLUMNS, isKaomoji);
+        addItemsGrid(items, GRID_COLUMNS, false);
+    }
+
+    private void renderKaomojiStickerPanel() {
+        // Subtle tip line so users know tap sends sticker and long-press inserts text
+        TextView hint = new TextView(getContext());
+        hint.setTag("kaomoji_sticker_hint");
+        hint.setText(R.string.kaomoji_hint_sticker);
+        hint.setTextColor(INACTIVE_ICON_COLOR);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(8), dp(2), dp(8), dp(4));
+        gridContainer.addView(hint, new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Recent kaomoji row on top (shown when history exists, updates live without losing scroll)
+        kaomojiRecentSection = new LinearLayout(getContext());
+        kaomojiRecentSection.setTag("kaomoji_recent_section");
+        kaomojiRecentSection.setOrientation(VERTICAL);
+
+        TextView recentHeader = createKaomojiSectionHeader(
+                getContext().getString(R.string.kaomoji_recent_header),
+                "kaomoji_header_recent"
+        );
+        kaomojiRecentSection.addView(recentHeader);
+
+        HorizontalScrollView recentScroll = new HorizontalScrollView(getContext());
+        recentScroll.setHorizontalScrollBarEnabled(false);
+        kaomojiRecentRow = new LinearLayout(getContext());
+        kaomojiRecentRow.setTag("kaomoji_recent_row");
+        kaomojiRecentRow.setOrientation(HORIZONTAL);
+        kaomojiRecentRow.setGravity(Gravity.CENTER_VERTICAL);
+        kaomojiRecentRow.setPadding(dp(4), dp(2), dp(4), dp(6));
+        recentScroll.addView(kaomojiRecentRow, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        kaomojiRecentSection.addView(recentScroll, new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        gridContainer.addView(kaomojiRecentSection, new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        refreshKaomojiRecentRow();
+
+        // Categorized 3-column sticker pill grids
+        for (EmojiData.KaomojiGroup group : EmojiData.KAOMOJI_GROUPS) {
+            TextView header = createKaomojiSectionHeader(
+                    getContext().getString(group.titleResId),
+                    "kaomoji_header_" + group.id
+            );
+            gridContainer.addView(header);
+            addKaomojiStickerGrid(group.items);
+        }
+    }
+
+    private void refreshKaomojiRecentRow() {
+        if (kaomojiRecentSection == null || kaomojiRecentRow == null) {
+            return;
+        }
+        List<String> recent = KeyboardPrefs.getRecentKaomoji(getContext());
+        if (recent.isEmpty()) {
+            kaomojiRecentSection.setVisibility(GONE);
+            kaomojiRecentRow.removeAllViews();
+            return;
+        }
+        kaomojiRecentSection.setVisibility(VISIBLE);
+        kaomojiRecentRow.removeAllViews();
+        for (final String kaomoji : recent) {
+            TextView pill = createKaomojiPillCell(kaomoji, "kaomoji_recent_pill", dp(48));
+            pill.setMinWidth(dp(92));
+            pill.setPadding(dp(14), dp(6), dp(14), dp(6));
+            LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+            lp.setMargins(dp(4), dp(2), dp(4), dp(2));
+            kaomojiRecentRow.addView(pill, lp);
+        }
+    }
+
+    private TextView createKaomojiSectionHeader(String title, String tag) {
+        TextView header = new TextView(getContext());
+        header.setTag(tag);
+        header.setText(title);
+        header.setTextColor(Color.parseColor("#80CBC4"));
+        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        header.setTypeface(Typeface.DEFAULT_BOLD);
+        header.setPadding(dp(10), dp(8), dp(10), dp(3));
+        return header;
+    }
+
+    private void addKaomojiStickerGrid(String[] items) {
+        int columns = 3;
+        int total = items.length;
+        int rows = (int) Math.ceil(total / (double) columns);
+        int cellHeight = dp(56);
+
+        for (int r = 0; r < rows; r++) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setOrientation(HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), 0, dp(4), 0);
+            LayoutParams rowLp = new LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.setMargins(0, dp(3), 0, dp(3));
+
+            for (int c = 0; c < columns; c++) {
+                int idx = r * columns + c;
+                if (idx < total) {
+                    TextView pill = createKaomojiPillCell(items[idx], "kaomoji_sticker_cell", cellHeight);
+                    LayoutParams lp = new LayoutParams(0, cellHeight, 1f);
+                    lp.setMargins(dp(4), 0, dp(4), 0);
+                    row.addView(pill, lp);
+                } else {
+                    LayoutParams lp = new LayoutParams(0, cellHeight, 1f);
+                    lp.setMargins(dp(4), 0, dp(4), 0);
+                    row.addView(new View(getContext()), lp);
+                }
+            }
+            gridContainer.addView(row, rowLp);
+        }
+    }
+
+    private TextView createKaomojiPillCell(final String kaomoji, String tag, int heightPx) {
+        TextView pill = new TextView(getContext());
+        pill.setTag(tag);
+        pill.setText(kaomoji);
+        pill.setContentDescription(kaomoji);
+        pill.setTextColor(KaomojiStickerHelper.FACE_TEXT_COLOR);
+        pill.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        pill.setGravity(Gravity.CENTER);
+        pill.setMaxLines(1);
+        pill.setSingleLine(true);
+        pill.setIncludeFontPadding(false);
+        pill.setMinHeight(heightPx);
+        pill.setPadding(dp(8), dp(6), dp(8), dp(6));
+        int baseSp = kaomoji.length() > 14 ? 11 : (kaomoji.length() > 9 ? 13 : 14);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp);
+        try {
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    pill, 8, baseSp, 1, TypedValue.COMPLEX_UNIT_SP);
+        } catch (Throwable ignored) {
+        }
+        pill.setBackground(createKaomojiPillDrawable());
+        pill.setClickable(true);
+        pill.setFocusable(true);
+        pill.setOnClickListener(v -> {
+            dismissSkinTonePopup();
+            listener.onHapticFeedback(v);
+            KeyboardPrefs.recordRecentKaomoji(getContext(), kaomoji);
+            refreshKaomojiRecentRow();
+            listener.onKaomojiStickerSelected(kaomoji);
+        });
+        pill.setOnLongClickListener(v -> {
+            dismissSkinTonePopup();
+            listener.onHapticFeedback(v);
+            KeyboardPrefs.recordRecentKaomoji(getContext(), kaomoji);
+            refreshKaomojiRecentRow();
+            listener.onKaomojiTextSelected(kaomoji);
+            Toast.makeText(getContext(), R.string.kaomoji_inserted_as_text, Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        return pill;
+    }
+
+    private Drawable createKaomojiPillDrawable() {
+        GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setShape(GradientDrawable.RECTANGLE);
+        pillBg.setCornerRadius(dp(24));
+        pillBg.setColor(KaomojiStickerHelper.PILL_FILL_COLOR);
+        pillBg.setStroke(dp(1), KaomojiStickerHelper.PILL_BORDER_COLOR);
+        return new RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#3300897B")),
+                pillBg,
+                pillBg
+        );
     }
 
     private void addEmptyMessage(String text) {

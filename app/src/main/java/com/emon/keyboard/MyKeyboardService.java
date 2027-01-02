@@ -199,6 +199,7 @@ public class MyKeyboardService extends InputMethodService {
     private ClipboardPanelView clipboardPanelView;
     private TextEditPanelView textEditPanelView;
     private VoicePanelView voicePanelView;
+    private EditorInfo currentEditorInfo;
 
     private TextView chipEn;
     private TextView chipBangla;
@@ -753,6 +754,26 @@ public class MyKeyboardService extends InputMethodService {
             }
 
             @Override
+            public void onKaomojiStickerSelected(String kaomoji) {
+                commitPendingAvro();
+                boolean sent = KaomojiStickerHelper.sendKaomojiSticker(
+                        MyKeyboardService.this,
+                        getCurrentInputConnection(),
+                        currentEditorInfo,
+                        kaomoji
+                );
+                if (!sent) {
+                    commitDirectText(kaomoji);
+                }
+            }
+
+            @Override
+            public void onKaomojiTextSelected(String kaomoji) {
+                commitPendingAvro();
+                commitDirectText(kaomoji);
+            }
+
+            @Override
             public void onCloseRequested() {
                 isEmojiPanel = false;
                 updateToolbarState();
@@ -1082,6 +1103,7 @@ public class MyKeyboardService extends InputMethodService {
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        this.currentEditorInfo = info;
         isPasswordField = KeyboardPrefs.isPasswordEditorInfo(info);
         loadThemePrefs();
         loadSizePrefs();

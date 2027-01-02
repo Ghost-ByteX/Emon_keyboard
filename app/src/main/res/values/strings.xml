@@ -374,4 +374,21 @@
     <string name="voice_perm_status_title">মাইক্রোফোন অনুমতি</string>
     <string name="voice_perm_status_granted">অনুমতি চালু আছে ✓</string>
     <string name="voice_perm_status_denied">লাইভ ভয়েস টাইপিংয়ের জন্য অনুমতি দিন</string>
+
+    <!-- Kaomoji Sticker Panel -->
+    <string name="kaomoji_inserted_as_text">টেক্সট হিসেবে বসানো হয়েছে</string>
+    <string name="kaomoji_recent_header">সাম্প্রতিক</string>
+    <string name="kaomoji_hint_sticker">ট্যাপ = স্টিকার • ধরে রাখলে টেক্সট</string>
+    <string name="kaomoji_cat_happy">খুশি (Happy)</string>
+    <string name="kaomoji_cat_love">ভালোবাসা (Love)</string>
+    <string name="kaomoji_cat_sad">দুঃখ (Sad)</string>
+    <string name="kaomoji_cat_angry">রাগ (Angry)</string>
+    <string name="kaomoji_cat_surprised">অবাক (Surprised)</string>
+    <string name="kaomoji_cat_sleepy">ঘুম (Sleepy)</string>
+    <string name="kaomoji_cat_cat">বিড়াল (Cat)</string>
+    <string name="kaomoji_cat_bear">ভালুক (Bear)</string>
+    <string name="kaomoji_cat_shrug">কাঁধ ঝাঁকানো (Shrug)</string>
+    <string name="kaomoji_cat_table_flip">টেবিল উল্টানো (Table Flip)</string>
+    <string name="kaomoji_cat_hug_cheer">আলিঙ্গন ও উল্লাস (Hug)</string>
+    <string name="kaomoji_cat_shy_cool">লাজুক ও কুল (Cool)</string>
 </resources>

@@ -31,6 +31,7 @@ public final class KeyboardPrefs {
     public static final String KEY_CLIPBOARD_PINNED = "kb_clipboard_pinned";
     public static final String KEY_CLIPBOARD_RECENT = "kb_clipboard_recent";
     public static final String KEY_RECENT_EMOJIS = "kb_recent_emojis";
+    public static final String KEY_RECENT_KAOMOJI = "kb_recent_kaomoji";
     public static final String KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code";
 
     // Theme & Key Style preferences
@@ -131,6 +132,7 @@ public final class KeyboardPrefs {
 
     public static final int MAX_CLIPBOARD_ITEMS = 20;
     public static final int MAX_RECENT_EMOJIS = 36;
+    public static final int MAX_RECENT_KAOMOJI = 24;
 
     public static final class ClipboardItem {
         public final String text;
@@ -696,6 +698,41 @@ public final class KeyboardPrefs {
             array.put(e);
         }
         getPrefs(context).edit().putString(KEY_RECENT_EMOJIS, array.toString()).apply();
+    }
+
+    // ---- Recently used kaomoji ----
+
+    public static List<String> getRecentKaomoji(Context context) {
+        String json = getPrefs(context).getString(KEY_RECENT_KAOMOJI, "[]");
+        List<String> list = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                String k = array.optString(i, "");
+                if (!k.isEmpty() && !list.contains(k)) {
+                    list.add(k);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return list;
+    }
+
+    public static void recordRecentKaomoji(Context context, String kaomoji) {
+        if (kaomoji == null || kaomoji.isEmpty()) {
+            return;
+        }
+        List<String> list = getRecentKaomoji(context);
+        list.remove(kaomoji);
+        list.add(0, kaomoji);
+        while (list.size() > MAX_RECENT_KAOMOJI) {
+            list.remove(list.size() - 1);
+        }
+        JSONArray array = new JSONArray();
+        for (String k : list) {
+            array.put(k);
+        }
+        getPrefs(context).edit().putString(KEY_RECENT_KAOMOJI, array.toString()).apply();
     }
 
     // ---- Voice Typing language & auto-start handoff ----

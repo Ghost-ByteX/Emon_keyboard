@@ -330,21 +330,136 @@ public final class EmojiData {
         return list.toArray(new String[0]);
     }
 
-    public static final String[] KAOMOJI = {
-            "(◠‿◠)", "(づ｡◕‿‿◕｡)づ", "¯\\_(ツ)_/¯", "(╯°□°）╯︵ ┻━┻",
-            "(╥﹏╥)", "(ง'̀-'́)ง", "(｡♥‿♥｡)", "(•‿•)",
-            "(¬‿¬)", "(☞ﾟヮﾟ)☞", "☜(ﾟヮﾟ☜)", "(ᵔᴥᵔ)",
-            "(>_<)", "(o_O)", "(^‿^)", "(ಠ_ಠ)",
-            "(づ￣ ³￣)づ", "(=^･ω･^=)", "(๑•̀ㅂ•́)و✧", "ಥ_ಥ",
-            "(•̀ᴗ•́)و", "ʕ•ᴥ•ʔ", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "(｡•́︿•̀｡)",
-            "(´･_･`)", "(T_T)", "(^o^)/", "(^_^;)",
-            "(✿◠‿◠)", "(☆▽☆)", "(⊙_⊙)", "(ಥ‿ಥ)",
-            "(づ◡﹏◡)づ", "(¬_¬)", "ヽ(•‿•)ノ", "( ˘ ³˘)♥",
-            "(~˘▾˘)~", "ヾ(＠⌒ー⌒＠)ノ", "(╯︵╰,)", "(´｡• ᵕ •｡`)",
-            "┬─┬ノ( º _ ºノ)", "(o^▽^o)", "(｡◕‿◕｡)", "(づ￣³￣)づ",
-            "＼(^o^)／", "(っ˘ω˘ς )", "(｡•̀ᴗ-)✧", "(☞ ͡° ͜ʖ ͡°)☞",
-            "ಠ_ಠ", "(ノಠ益ಠ)ノ彡┻━┻", "(•_•)", "(>_<)>"
+    public static final class KaomojiGroup {
+        public final String id;
+        public final int titleResId;
+        public final String[] items;
+
+        public KaomojiGroup(String id, int titleResId, String[] items) {
+            this.id = id;
+            this.titleResId = titleResId;
+            this.items = items;
+        }
+    }
+
+    public static final String[] KAOMOJI_HAPPY = {
+            "(◕‿◕)", "(＾▽＾)", "(◠‿◠)", "(•‿•)", "(^‿^)", "(o^▽^o)",
+            "(｡◕‿◕｡)", "(✿◠‿◠)", "(☆▽☆)", "(^o^)/", "＼(^o^)／", "ヽ(•‿•)ノ",
+            "ヾ(＠⌒ー⌒＠)ノ", "(~˘▾˘)~", "(≧▽≦)", "(^▽^)", "(￣▽￣)", "(´▽`)",
+            "(•̀ᴗ•́)و", "(๑•̀ㅂ•́)و✧", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "(⌒‿⌒)", "(^∇^)", "(*^‿^*)",
+            "(´∀`)", "(°▽°)", "(￣ω￣)", "(*≧▽≦)", "(≧◡≦)", "(^ω^)"
     };
+
+    public static final String[] KAOMOJI_LOVE = {
+            "(♡‿♡)", "(｡♥‿♥｡)", "( ˘ ³˘)♥", "(づ￣ ³￣)づ", "(づ￣³￣)づ", "(´｡• ᵕ •｡`)",
+            "(♥ω♥)", "(♥‿♥)", "(♡˙︶˙♡)", "(´,,•ω•,,)♡", "(*˘︶˘*).｡.:*♡", "(っ˘з(˘⌣˘ )",
+            "(♡°▽°♡)", "( ˘ ³˘)❤", "(♥_♥)", "(ღ˘⌣˘ღ)", "(❤ω❤)", "(´♡‿♡`)",
+            "(*♡∀♡)", "(๑♡⌓♡๑)", "(●♡∀♡)", "(づ｡♥‿♥｡)づ", "(/^-^(^ ^*)/", "⊂(・▽・⊂)"
+    };
+
+    public static final String[] KAOMOJI_SAD = {
+            "(╥﹏╥)", "ಥ_ಥ", "(T_T)", "(｡•́︿•̀｡)", "(´･_･`)", "(╯︵╰,)",
+            "(ಥ‿ಥ)", "(>_<)", "(;´༎ຶД༎ຶ`)", "(ノ_<。)", "(っ˘̩╭╮˘̩)っ", "(´;︵;`)",
+            "(；＿；)", "(｡T ω T｡)", "(ಥ﹏ಥ)", "(；ω；)", "(っ- ‸ - ς)", "(っ˘̩⌒˘̩)っ",
+            "(╥_╥)", "(；_；)", "(´-﹏-`；)", "(ノ_<、)", "(>﹏<)", "(´；ω；`)"
+    };
+
+    public static final String[] KAOMOJI_ANGRY = {
+            "(ಠ_ಠ)", "ಠ_ಠ", "(ง'̀-'́)ง", "(¬_¬)", "(ノಠ益ಠ)ノ", "(╬ಠ益ಠ)",
+            "(¬‿¬)", "(◣_◢)", "(￣ヘ￣)", "(ಠ益ಠ)", "(>__<)", "(눈_눈)",
+            "(ง •̀_•́)ง", "(ノ｀Д´)ノ", "(ಠ_ಠ)凸", "(҂ `з´ )", "(｀ε´)", "(╬ Ò﹏Ó)",
+            "(凸ಠ益ಠ)凸", "(¬_¬\")", "(；¬_¬)", "(๑`^´๑)"
+    };
+
+    public static final String[] KAOMOJI_SURPRISED = {
+            "(⊙_⊙)", "(o_O)", "(•_•)", "(>_<)>", "(°ロ°)", "(O_O)",
+            "(⊙＿⊙')", "(°o°)", "(ﾟдﾟ)", "(ﾟoﾟ)", "(⊙△⊙)", "(´⊙ω⊙`)",
+            "(・o・)", "(°Д°)", "(⊙ө⊙)", "(ﾟ∀ﾟ)", "(ﾟДﾟ)", "(o_o)",
+            "(°▽°;)", "(°□°;)", "(O.O)", "(⊙﹏⊙)"
+    };
+
+    public static final String[] KAOMOJI_SLEEPY = {
+            "(っ˘ω˘ς )", "(￣o￣) . z Z", "(-_-)zzz", "(－_－) zzZ", "(˘ω˘)", "(ᴗ˳ᴗ)",
+            "( -.-) =з", "(っ-.-)っ", "(=_=)", "(￣ρ￣)..zzZ", "(∪｡∪)｡｡｡zzZ", "(´-ω-`)",
+            "(ーωー)", "(～￣▽￣)～", "(っ˘ڡ˘ς)", "(-ω-ゞ)", "(p_-)zzZ", "(ˇ▽ˇ)〜"
+    };
+
+    public static final String[] KAOMOJI_CAT = {
+            "(=^･ω･^=)", "(=^･^=)", "(=^･ｪ･^=)", "(=´∇｀=)", "(=^‥^=)", "(=｀ω´=)",
+            "(=①ω①=)", "(=^･ω･^)y＝", "ฅ^•ﻌ•^ฅ", "(^=◕ᴥ◕=^)", "(=^・^=)", "(=⌒‿‿⌒=)",
+            "(=^-ω-^=)", "(=①ェ①=)", "(=;ェ;=)", "(^･o･^)ﾉ\"", "(=ＴェＴ=)", "(=ΦｴΦ=)",
+            "(=｀ェ´=)", "(=ﾟωﾟ)ﾉ", "ฅ(•ㅅ•❀)ฅ", "(=^-^=)"
+    };
+
+    public static final String[] KAOMOJI_BEAR = {
+            "ʕ•ᴥ•ʔ", "(ᵔᴥᵔ)", "ʕ •ᴥ•ʔ", "ʕっ•ᴥ•ʔっ", "ʕ´•ᴥ•`ʔ", "ʕ ꈍᴥꈍʔ",
+            "ʕง•ᴥ•ʔง", "ʕノ•ᴥ•ʔノ", "ʕ º ᴥ ºʔ", "ʕ•̫͡•ʔ", "ʕ ᵔᴥᵔ ʔ", "ʕ •́؈•̀ ʔ",
+            "ʕ·ᴥ·ʔ", "ʕ•̀ω•́ʔ✧", "⊂(￣(ｴ)￣)⊃", "(￣(ｴ)￣)", "(*￣(ｴ)￣*)", "ʕ•́ᴥ•̀ʔっ"
+    };
+
+    public static final String[] KAOMOJI_SHRUG = {
+            "¯\\_(ツ)_/¯", "¯\\_( ͡° ͜ʖ ͡°)_/¯", "¯\\_(⊙_ʖ⊙)_/¯", "¯\\_(-_-)_/¯",
+            "¯\\_(•_•)_/¯", "¯\\_(>_<)_/¯", "┐(￣∀￣)┌", "┐(‘～`;)┌",
+            "┐(︶▽︶)┌", "┐(￣ヘ￣)┌", "┐(シ)┌", "ヽ(￣～￣)ノ",
+            "╮(╯▽╰)╭", "╮(─▽─)╭", "╮(. ❛ ᴗ ❛.)╭", "┐(´ー｀)┌"
+    };
+
+    public static final String[] KAOMOJI_TABLE_FLIP = {
+            "(╯°□°)╯︵ ┻━┻", "(╯°□°）╯︵ ┻━┻", "(ノಠ益ಠ)ノ彡┻━┻", "┬─┬ノ( º _ ºノ)",
+            "(╯ರ ~ ರ)╯︵ ┻━┻", "(ノ°Д°）ノ︵ ┻━┻", "(┛◉Д◉)┛彡┻━┻", "(╯︵╰,) ┻━┻",
+            "(╯°Д°)╯︵ ┻━┻", "┻━┻︵ \\(°□°)/ ︵ ┻━┻", "(╯°□°)╯︵ ʞooq", "┬─┬ ノ( ゜-゜ノ)",
+            "(ノ•̀ o •́ )ノ ~ ┻━┻", "ʕノ•ᴥ•ʔノ ︵ ┻━┻", "(╯`Д´)╯︵ ┻━┻", "┳━┳ ノ(°-°ノ)"
+    };
+
+    public static final String[] KAOMOJI_HUG_CHEER = {
+            "(づ｡◕‿‿◕｡)づ", "(づ◡﹏◡)づ", "(づ￣ ³￣)づ ♡", "⊂(・﹏・⊂)", "⊂(◉‿◉)つ",
+            "(⊃｡•́‿•̀｡)⊃", "ヽ(´▽`)/", "\\(^o^)/", "＼(＾▽＾)／", "♪┏(・o･)┛♪",
+            "♪┗(・o･)┓♪", "ヘ( ^o^)ノ＼(^_^ )", "(*^o^)人(^o^*)", "٩(◕‿◕｡)۶",
+            "٩(ˊᗜˋ*)و", "ヾ(･ω･*)ﾉ", "ヾ(＾-＾)ノ", "(っ´▽`)っ", "(っˆڡˆς)",
+            "ヽ(°〇°)ﾉ", "＼(￣▽￣)／", "ヽ(o^ ^o)ﾉ"
+    };
+
+    public static final String[] KAOMOJI_SHY_COOL = {
+            "(☞ﾟヮﾟ)☞", "☜(ﾟヮﾟ☜)", "(☞ ͡° ͜ʖ ͡°)☞", "(｡•̀ᴗ-)✧", "(^_^;)",
+            "(¬‿¬ )", "(⌐■_■)", "(•_•) ( •_•)>⌐■-■", "( ͡° ͜ʖ ͡°)", "( ͡~ ͜ʖ ͡°)",
+            "(⁄ ⁄•⁄ω⁄•⁄ ⁄)", "(*/ω＼)", "(*/ω＼*)", "(//▽//)", "(´///`)",
+            "(o´ω`o)", "(・_・;)", "(;^_^A", "( ˘︹˘ )", "( ˘▽˘)っ♨",
+            "(－‸ლ)", "(งツ)ว"
+    };
+
+    public static final KaomojiGroup[] KAOMOJI_GROUPS = {
+            new KaomojiGroup("happy", R.string.kaomoji_cat_happy, KAOMOJI_HAPPY),
+            new KaomojiGroup("love", R.string.kaomoji_cat_love, KAOMOJI_LOVE),
+            new KaomojiGroup("sad", R.string.kaomoji_cat_sad, KAOMOJI_SAD),
+            new KaomojiGroup("angry", R.string.kaomoji_cat_angry, KAOMOJI_ANGRY),
+            new KaomojiGroup("surprised", R.string.kaomoji_cat_surprised, KAOMOJI_SURPRISED),
+            new KaomojiGroup("sleepy", R.string.kaomoji_cat_sleepy, KAOMOJI_SLEEPY),
+            new KaomojiGroup("cat", R.string.kaomoji_cat_cat, KAOMOJI_CAT),
+            new KaomojiGroup("bear", R.string.kaomoji_cat_bear, KAOMOJI_BEAR),
+            new KaomojiGroup("shrug", R.string.kaomoji_cat_shrug, KAOMOJI_SHRUG),
+            new KaomojiGroup("table_flip", R.string.kaomoji_cat_table_flip, KAOMOJI_TABLE_FLIP),
+            new KaomojiGroup("hug_cheer", R.string.kaomoji_cat_hug_cheer, KAOMOJI_HUG_CHEER),
+            new KaomojiGroup("shy_cool", R.string.kaomoji_cat_shy_cool, KAOMOJI_SHY_COOL)
+    };
+
+    public static final String[] KAOMOJI = buildAllKaomoji();
+    private static final Set<String> KAOMOJI_SET = new HashSet<>(Arrays.asList(KAOMOJI));
+
+    private static String[] buildAllKaomoji() {
+        Set<String> unique = new LinkedHashSet<>();
+        for (KaomojiGroup group : KAOMOJI_GROUPS) {
+            for (String item : group.items) {
+                if (item != null && !item.isEmpty()) {
+                    unique.add(item);
+                }
+            }
+        }
+        return unique.toArray(new String[0]);
+    }
+
+    public static boolean isKaomoji(String item) {
+        return item != null && KAOMOJI_SET.contains(item);
+    }
 
     private static final Set<String> SKIN_TONE_SUPPORTED = new HashSet<>(Arrays.asList(
             "👋", "🤚", "🖐️", "✋", "🖖", "🫱", "🫲", "🫳", "🫴",
@@ -469,6 +584,16 @@ public final class EmojiData {
         SEARCH_KEYWORDS.put("agun", new String[]{"🔥", "💥"});
         SEARCH_KEYWORDS.put("ful", new String[]{"🌹", "🌺", "🌸", "💐"});
         SEARCH_KEYWORDS.put("kaomoji", KAOMOJI);
+        SEARCH_KEYWORDS.put("sticker", KAOMOJI);
+        SEARCH_KEYWORDS.put("bear", KAOMOJI_BEAR);
+        SEARCH_KEYWORDS.put("ভালুক", KAOMOJI_BEAR);
+        SEARCH_KEYWORDS.put("sleepy", KAOMOJI_SLEEPY);
+        SEARCH_KEYWORDS.put("surprised", KAOMOJI_SURPRISED);
+        SEARCH_KEYWORDS.put("table", KAOMOJI_TABLE_FLIP);
+        SEARCH_KEYWORDS.put("shrug", KAOMOJI_SHRUG);
+        SEARCH_KEYWORDS.put("flip", KAOMOJI_TABLE_FLIP);
+        SEARCH_KEYWORDS.put("cheer", KAOMOJI_HUG_CHEER);
+        SEARCH_KEYWORDS.put("shy", KAOMOJI_SHY_COOL);
     }
 
     public static String[] getEmojisForCategory(Category category) {
